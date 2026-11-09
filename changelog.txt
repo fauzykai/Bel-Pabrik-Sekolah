@@ -1,3 +1,11 @@
+[2026-11-09] Penambahan Favicon & Icon PWA Web App
+- Membuat aset favicon beresolusi tinggi dengan tema warna aplikasi (#2563eb):
+  * `assets/icons/bell.svg`: Vektor SVG modern siluet lonceng/bel dengan gelombang suara.
+  * `assets/icons/icon-192.png`: Format PNG 192x192 untuk bookmark smartphone & Home Screen shortcut.
+  * `favicon.ico`: Ikon browser klasik untuk tab browser desktop/laptop.
+  * `manifest.json`: Web App Manifest untuk dukungan PWA (Add to Home Screen) di Chrome Android / iOS Safari.
+- Memperbarui header template (`includes/header.php`) untuk memuat meta icon dan theme color.
+
 [2026-11-09] Fitur Histori & Analisa Pemencetan Tombol Bel IoT (CCTV Sync)
 - Penambahan tabel SQLite `iot_press_logs` dengan index waktu dan nomor tombol.
 - Endpoint Webhook IoT (`api/iot_trigger.php`) & tes UI (`api/iot_action.php`):

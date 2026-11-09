@@ -1,0 +1,22 @@
+{
+  "name": "Sistem Bel Pabrik & Sekolah",
+  "short_name": "Bel STB",
+  "description": "Sistem Bel Otomatis STB Terjadwal, Waktu Sholat, dan IoT 12 Tombol",
+  "start_url": "./index.php",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "assets/icons/bell.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
+
