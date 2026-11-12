@@ -386,3 +386,54 @@ function get_indonesian_day($dayNum) {
     ];
     return $days[(int)$dayNum] ?? 'Hari Tidak Diketahui';
 }
+
+/**
+ * Mengambil daftar seluruh kategori jadwal yang terdaftar di database
+ *
+ * @return array Daftar kategori berurut id ASC
+ */
+function get_all_categories() {
+    try {
+        $db = get_db_connection();
+        // Pastikan tabel categories ada jika belum menjalankan migrasi
+        $db->exec("CREATE TABLE IF NOT EXISTS categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            is_system INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        $count = $db->query("SELECT COUNT(*) FROM categories")->fetchColumn();
+        if ($count == 0) {
+            $db->exec("INSERT OR IGNORE INTO categories (slug, name, is_system) VALUES 
+                ('reguler', 'Reguler', 1),
+                ('ujian', 'Ujian', 1),
+                ('shift_1', 'Shift 1', 1),
+                ('shift_2', 'Shift 2', 1)");
+        }
+        return $db->query("SELECT * FROM categories ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        return [
+            ['slug' => 'reguler', 'name' => 'Reguler', 'is_system' => 1],
+            ['slug' => 'ujian', 'name' => 'Ujian', 'is_system' => 1],
+            ['slug' => 'shift_1', 'name' => 'Shift 1', 'is_system' => 1],
+            ['slug' => 'shift_2', 'name' => 'Shift 2', 'is_system' => 1]
+        ];
+    }
+}
+
+/**
+ * Mengambil nama label suatu kategori berdasarkan slug-nya
+ *
+ * @param string $slug Slug kategori (misal: 'reguler')
+ * @return string Nama tampilan kategori (misal: 'Reguler')
+ */
+function get_category_name($slug) {
+    $categories = get_all_categories();
+    foreach ($categories as $cat) {
+        if ($cat['slug'] === $slug) {
+            return $cat['name'];
+        }
+    }
+    return ucfirst(str_replace('_', ' ', $slug));
+}

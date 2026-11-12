@@ -173,6 +173,112 @@ try {
             schedule_json_response(true, 'Jadwal berhasil dihapus');
             break;
 
+        case 'get_categories':
+            // Mengambil seluruh kategori
+            $categories = get_all_categories();
+            schedule_json_response(true, 'Kategori berhasil dimuat', ['categories' => $categories]);
+            break;
+
+        case 'save_category':
+            // Menambah atau memperbarui nama kategori
+            $cat_id = (int)($_POST['category_id'] ?? 0);
+            $cat_name = trim($_POST['name'] ?? '');
+            $cat_slug = trim($_POST['slug'] ?? '');
+
+            if (empty($cat_name)) {
+                schedule_json_response(false, 'Nama kategori wajib diisi');
+            }
+
+            // Jika slug kosong, generate otomatis dari nama (hanya huruf, angka, underscore)
+            if (empty($cat_slug)) {
+                $cat_slug = preg_replace('/[^a-z0-9_]+/i', '_', strtolower($cat_name));
+                $cat_slug = trim($cat_slug, '_');
+            } else {
+                $cat_slug = preg_replace('/[^a-z0-9_]+/i', '_', strtolower($cat_slug));
+                $cat_slug = trim($cat_slug, '_');
+            }
+
+            if (empty($cat_slug)) {
+                schedule_json_response(false, 'Slug kategori tidak valid');
+            }
+
+            if ($cat_id > 0) {
+                // Edit kategori yang ada
+                $stmt_chk = $db->prepare("SELECT * FROM categories WHERE id = ?");
+                $stmt_chk->execute([$cat_id]);
+                $existing = $stmt_chk->fetch(PDO::FETCH_ASSOC);
+                if (!$existing) {
+                    schedule_json_response(false, 'Kategori tidak ditemukan');
+                }
+
+                // Cek keunikan slug jika diubah
+                $stmt_slug = $db->prepare("SELECT id FROM categories WHERE slug = ? AND id != ?");
+                $stmt_slug->execute([$cat_slug, $cat_id]);
+                if ($stmt_slug->fetch()) {
+                    schedule_json_response(false, "Kode slug '{$cat_slug}' sudah digunakan oleh kategori lain");
+                }
+
+                $old_slug = $existing['slug'];
+                $stmt_upd = $db->prepare("UPDATE categories SET name = ?, slug = ? WHERE id = ?");
+                $stmt_upd->execute([$cat_name, $cat_slug, $cat_id]);
+
+                // Jika slug berubah, update juga jadwal bel yang memakai slug lama
+                if ($old_slug !== $cat_slug) {
+                    $db->prepare("UPDATE schedules SET category = ? WHERE category = ?")->execute([$cat_slug, $old_slug]);
+                    // Update active_category jika sedang aktif
+                    if (get_setting('active_category') === $old_slug) {
+                        set_setting('active_category', $cat_slug);
+                    }
+                }
+
+                schedule_json_response(true, "Kategori '{$cat_name}' berhasil diperbarui", [
+                    'category' => ['id' => $cat_id, 'name' => $cat_name, 'slug' => $cat_slug]
+                ]);
+            } else {
+                // Tambah kategori baru
+                $stmt_slug = $db->prepare("SELECT id FROM categories WHERE slug = ?");
+                $stmt_slug->execute([$cat_slug]);
+                if ($stmt_slug->fetch()) {
+                    schedule_json_response(false, "Kode slug '{$cat_slug}' sudah ada. Silakan gunakan nama/kode lain.");
+                }
+
+                $stmt_ins = $db->prepare("INSERT INTO categories (slug, name, is_system) VALUES (?, ?, 0)");
+                $stmt_ins->execute([$cat_slug, $cat_name]);
+                $new_id = (int)$db->lastInsertId();
+
+                schedule_json_response(true, "Kategori baru '{$cat_name}' berhasil ditambahkan", [
+                    'category' => ['id' => $new_id, 'name' => $cat_name, 'slug' => $cat_slug, 'is_system' => 0]
+                ]);
+            }
+            break;
+
+        case 'delete_category':
+            // Menghapus kategori kustom
+            $cat_id = (int)($_POST['category_id'] ?? 0);
+            $stmt_cat = $db->prepare("SELECT * FROM categories WHERE id = ?");
+            $stmt_cat->execute([$cat_id]);
+            $cat = $stmt_cat->fetch(PDO::FETCH_ASSOC);
+
+            if (!$cat) {
+                schedule_json_response(false, 'Kategori tidak ditemukan');
+            }
+
+            if (!empty($cat['is_system'])) {
+                schedule_json_response(false, 'Kategori sistem tidak dapat dihapus');
+            }
+
+            // Pindahkan jadwal yang memakai kategori ini ke 'reguler' agar tidak hilang
+            $db->prepare("UPDATE schedules SET category = 'reguler' WHERE category = ?")->execute([$cat['slug']]);
+
+            // Jika kategori aktif adalah kategori yang dihapus, kembalikan ke 'reguler'
+            if (get_setting('active_category') === $cat['slug']) {
+                set_setting('active_category', 'reguler');
+            }
+
+            $db->prepare("DELETE FROM categories WHERE id = ?")->execute([$cat_id]);
+            schedule_json_response(true, "Kategori '{$cat['name']}' berhasil dihapus (Jadwal terkait dipindahkan ke Reguler)");
+            break;
+
         default:
             schedule_json_response(false, 'Aksi jadwal tidak valid');
             break;

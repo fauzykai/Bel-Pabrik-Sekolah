@@ -137,6 +137,27 @@ try {
     $db->exec("CREATE INDEX IF NOT EXISTS idx_iot_press_time ON iot_press_logs(pressed_at)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_iot_press_button ON iot_press_logs(button_number)");
 
+    // 7. Tabel Kategori Alarm / Jadwal Dinamis
+    $db->exec("CREATE TABLE IF NOT EXISTS categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        is_system INTEGER DEFAULT 0,        -- 1 = Kategori bawaan sistem (tidak boleh dihapus)
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
+    // Inisialisasi Kategori Default jika belum ada
+    $default_categories = [
+        ['reguler', 'Reguler', 1],
+        ['ujian', 'Ujian', 1],
+        ['shift_1', 'Shift 1', 1],
+        ['shift_2', 'Shift 2', 1]
+    ];
+    $stmt_cat = $db->prepare("INSERT OR IGNORE INTO categories (slug, name, is_system) VALUES (?, ?, ?)");
+    foreach ($default_categories as $c) {
+        $stmt_cat->execute($c);
+    }
+
     // Inisialisasi Pengaturan Default
     $default_settings = [
         ['volume', '80', 'Volume master hardware Linux (0-100%)'],

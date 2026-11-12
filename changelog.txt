@@ -1,3 +1,28 @@
+[2026-11-13] Fitur Kategori Alarm Dinamis (Tambah, Edit, Hapus Kategori)
+- Penambahan tabel SQLite `categories`:
+  * Kolom: `id`, `slug` (unik), `name`, `is_system` (penanda kategori bawaan: Reguler, Ujian, Shift 1, Shift 2).
+  * Inisialisasi otomatis kategori bawaan via `init_db.php`.
+- Helper Sistem (`includes/system.php`):
+  * Fungsi `get_all_categories()` untuk memuat daftar seluruh kategori.
+  * Fungsi `get_category_name($slug)` untuk menampilkan nama ramah pengguna dari sebuah slug kategori.
+- API Backend (`api/schedule_action.php`):
+  * `get_categories`: Mengambil data kategori untuk dropdown & antarmuka manajemen.
+  * `save_category`: Menambah kategori baru atau mengubah nama/slug kategori yang ada (otomatis mengupdate jadwal yang terkait jika slug berubah).
+  * `delete_category`: Menghapus kategori kustom (jadwal terkait otomatis dialihkan aman ke "Reguler" tanpa terhapus).
+- Antarmuka Pengguna:
+  * Halaman Jadwal (`schedules.php`): Ditambahkan tombol **"Kelola Kategori"** yang membuka modal manajemen kategori (tambah/edit/hapus).
+  * Filter tab kategori di atas daftar jadwal dan pilihan kategori di modal tambah/edit jadwal kini otomatis dinamis mengikuti database.
+  * Dashboard Utama (`index.php`): Dropdown pergantian profil kategori aktif otomatis memuat semua kategori yang terdaftar di database.
+
+[2026-11-09] Sinkronisasi Koleksi File Audio ke STB (192.168.0.7)
+- Mengunggah 5 file audio baru ke direktori `/var/www/html/bell/uploads/audio/`:
+  * `adzan_default.mp3` (405 KB)
+  * `iqomah_default.mp3` (800 KB)
+  * `notif_default.mp3` (72 KB)
+  * `pengingat_30m_default.mp3` (46 KB)
+  * `tahrim_default.mp3` (4.6 MB)
+- Mengatur izin akses read/write file audio (`chmod 777`) di STB agar siap digunakan oleh scheduler dan player backend.
+
 [2026-11-09] Penambahan Favicon & Icon PWA Web App
 - Membuat aset favicon beresolusi tinggi dengan tema warna aplikasi (#2563eb):
   * `assets/icons/bell.svg`: Vektor SVG modern siluet lonceng/bel dengan gelombang suara.

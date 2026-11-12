@@ -11,6 +11,7 @@ require_once __DIR__ . '/includes/prayer.php';
 
 $db = get_db_connection();
 $today_prayers = get_today_prayer_times();
+$categories = get_all_categories();
 
 $filter_category = $_GET['cat'] ?? 'all';
 if ($filter_category !== 'all') {
@@ -49,18 +50,24 @@ $days_map = [
         <h5 class="fw-bold mb-0">Manajemen Jadwal Bel</h5>
         <span class="text-secondary small">Setiap jadwal dapat memiliki audio Intro, Utama, dan Outro</span>
     </div>
-    <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddModal" onclick="openScheduleModal()">
-        <i class="bi bi-plus-lg me-1"></i> Tambah Jadwal
-    </button>
+    <div class="d-flex gap-1">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openCategoryModal()">
+            <i class="bi bi-tag me-1"></i> Kelola Kategori
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddModal" onclick="openScheduleModal()">
+            <i class="bi bi-plus-lg me-1"></i> Tambah Jadwal
+        </button>
+    </div>
 </div>
 
-<!-- Filter Kategori -->
+<!-- Filter Kategori Dinamis -->
 <div class="d-flex gap-1 overflow-auto pb-2 mb-3">
     <a href="schedules.php?cat=all" class="btn btn-sm <?= $filter_category === 'all' ? 'btn-dark' : 'btn-light border' ?>">Semua</a>
-    <a href="schedules.php?cat=reguler" class="btn btn-sm <?= $filter_category === 'reguler' ? 'btn-dark' : 'btn-light border' ?>">Reguler</a>
-    <a href="schedules.php?cat=ujian" class="btn btn-sm <?= $filter_category === 'ujian' ? 'btn-dark' : 'btn-light border' ?>">Ujian</a>
-    <a href="schedules.php?cat=shift_1" class="btn btn-sm <?= $filter_category === 'shift_1' ? 'btn-dark' : 'btn-light border' ?>">Shift 1</a>
-    <a href="schedules.php?cat=shift_2" class="btn btn-sm <?= $filter_category === 'shift_2' ? 'btn-dark' : 'btn-light border' ?>">Shift 2</a>
+    <?php foreach ($categories as $cat): ?>
+        <a href="schedules.php?cat=<?= urlencode($cat['slug']) ?>" class="btn btn-sm <?= $filter_category === $cat['slug'] ? 'btn-dark' : 'btn-light border' ?>">
+            <?= htmlspecialchars($cat['name']) ?>
+        </a>
+    <?php endforeach; ?>
 </div>
 
 <!-- Daftar Jadwal -->
@@ -96,7 +103,7 @@ $days_map = [
                                     <?php endif; ?>
                                 </div>
                                 <span class="badge bg-light text-secondary border text-uppercase" style="font-size: 0.65rem;">
-                                    <?= htmlspecialchars($s['category']) ?>
+                                    <?= htmlspecialchars(get_category_name($s['category'])) ?>
                                 </span>
                             </div>
                         </div>
@@ -202,10 +209,9 @@ $days_map = [
                         <div class="col-6">
                             <label class="form-label small fw-semibold">Kategori</label>
                             <select class="form-select" name="category" id="schCategory">
-                                <option value="reguler">Reguler</option>
-                                <option value="ujian">Ujian</option>
-                                <option value="shift_1">Shift 1</option>
-                                <option value="shift_2">Shift 2</option>
+                                <?php foreach ($categories as $cat): ?>
+                                    <option value="<?= htmlspecialchars($cat['slug']) ?>"><?= htmlspecialchars($cat['name']) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
@@ -241,10 +247,9 @@ $days_map = [
                             <div class="col-12 col-sm-4">
                                 <label class="form-label small fw-semibold mb-1">Kategori</label>
                                 <select class="form-select form-select-sm" name="category_prayer" id="schCategoryPrayer">
-                                    <option value="reguler">Reguler</option>
-                                    <option value="ujian">Ujian</option>
-                                    <option value="shift_1">Shift 1</option>
-                                    <option value="shift_2">Shift 2</option>
+                                    <?php foreach ($categories as $cat): ?>
+                                        <option value="<?= htmlspecialchars($cat['slug']) ?>"><?= htmlspecialchars($cat['name']) ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
                         </div>
@@ -412,6 +417,56 @@ $days_map = [
                     <button type="submit" class="btn btn-primary" id="btnSaveSchedule">Simpan Jadwal</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Kelola Kategori Alarm / Jadwal -->
+<div class="modal fade" id="categoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-tags-fill text-primary me-1"></i> Kelola Kategori Alarm / Jadwal
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Form Tambah/Edit Kategori Cepat -->
+                <form id="formCategory" onsubmit="saveCategory(event)" class="card p-3 bg-light border mb-3">
+                    <input type="hidden" id="inpCatId" value="0">
+                    <span class="small fw-bold text-secondary text-uppercase mb-2" id="catFormTitle">
+                        <i class="bi bi-plus-circle me-1"></i> Tambah Kategori Baru
+                    </span>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold mb-1">Nama Kategori</label>
+                            <input type="text" class="form-control form-control-sm" id="inpCatName" placeholder="Contoh: Ramadhan / Istirahat Khusus" required>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-semibold mb-1">Kode Slug (Opsional)</label>
+                            <input type="text" class="form-control form-control-sm font-monospace" id="inpCatSlug" placeholder="otomatis jika kosong">
+                        </div>
+                        <div class="col-12 d-flex justify-content-end gap-1 mt-2">
+                            <button type="button" class="btn btn-light btn-sm border d-none" id="btnCancelEditCat" onclick="resetCategoryForm()">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitCat">
+                                <i class="bi bi-check-lg me-1"></i> Simpan Kategori
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Daftar Kategori -->
+                <span class="small fw-bold text-secondary text-uppercase d-block mb-2">
+                    <i class="bi bi-list-ul me-1"></i> Daftar Kategori Terdaftar
+                </span>
+                <div class="list-group list-group-flush border rounded small" id="categoryListContainer">
+                    <!-- Dimuat via JavaScript / get_categories -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
+            </div>
         </div>
     </div>
 </div>
@@ -890,6 +945,180 @@ function deleteSchedule(id) {
             if (row) row.remove();
         }
     });
+}
+
+/**
+ * Membuka modal kelola kategori dan memuat datanya
+ */
+function openCategoryModal() {
+    resetCategoryForm();
+    loadCategories();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('categoryModal')).show();
+}
+
+/**
+ * Memuat daftar kategori dari backend
+ */
+function loadCategories() {
+    const container = document.getElementById('categoryListContainer');
+    container.innerHTML = '<div class="p-3 text-center text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat kategori...</div>';
+
+    fetch('api/schedule_action.php?action=get_categories')
+    .then(res => res.json())
+    .then(data => {
+        if (!data.success) {
+            container.innerHTML = `<div class="p-3 text-center text-danger">${data.message}</div>`;
+            return;
+        }
+
+        const cats = data.categories || [];
+        if (cats.length === 0) {
+            container.innerHTML = '<div class="p-3 text-center text-muted">Belum ada kategori.</div>';
+            return;
+        }
+
+        let html = '';
+        cats.forEach(c => {
+            const isSystem = parseInt(c.is_system) === 1;
+            const systemBadge = isSystem ? '<span class="badge bg-light text-muted border ms-1" style="font-size:0.65rem;">Sistem</span>' : '';
+            const actionBtns = isSystem ? 
+                `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="editCategory(${c.id}, '${escapeHtml(c.name)}', '${escapeHtml(c.slug)}', true)" title="Ubah Nama">
+                    <i class="bi bi-pencil"></i>
+                </button>` :
+                `<div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="editCategory(${c.id}, '${escapeHtml(c.name)}', '${escapeHtml(c.slug)}', false)" title="Edit">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteCategory(${c.id}, '${escapeHtml(c.name)}')" title="Hapus">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>`;
+
+            html += `<div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                <div>
+                    <span class="fw-semibold text-dark">${escapeHtml(c.name)}</span>
+                    ${systemBadge}
+                    <span class="d-block text-muted font-monospace" style="font-size: 0.7rem;">Kode: ${escapeHtml(c.slug)}</span>
+                </div>
+                ${actionBtns}
+            </div>`;
+        });
+        container.innerHTML = html;
+    })
+    .catch(err => {
+        container.innerHTML = `<div class="p-3 text-center text-danger">Koneksi terputus: ${err}</div>`;
+    });
+}
+
+/**
+ * Mereset form input kategori ke mode tambah
+ */
+function resetCategoryForm() {
+    document.getElementById('inpCatId').value = '0';
+    document.getElementById('inpCatName').value = '';
+    const slugInp = document.getElementById('inpCatSlug');
+    slugInp.value = '';
+    slugInp.disabled = false;
+    document.getElementById('catFormTitle').innerHTML = '<i class="bi bi-plus-circle me-1"></i> Tambah Kategori Baru';
+    document.getElementById('btnSubmitCat').innerHTML = '<i class="bi bi-check-lg me-1"></i> Simpan Kategori';
+    document.getElementById('btnCancelEditCat').classList.add('d-none');
+}
+
+/**
+ * Mengisi form dengan data kategori yang ingin diedit
+ */
+function editCategory(id, name, slug, isSystem) {
+    document.getElementById('inpCatId').value = id;
+    document.getElementById('inpCatName').value = name;
+    const slugInp = document.getElementById('inpCatSlug');
+    slugInp.value = slug;
+    // Jika kategori sistem, jangan ubah slug-nya agar tidak merusak relasi
+    slugInp.disabled = isSystem;
+    document.getElementById('catFormTitle').innerHTML = '<i class="bi bi-pencil me-1"></i> Edit Kategori';
+    document.getElementById('btnSubmitCat').innerHTML = '<i class="bi bi-check-lg me-1"></i> Perbarui';
+    document.getElementById('btnCancelEditCat').classList.remove('d-none');
+    document.getElementById('inpCatName').focus();
+}
+
+/**
+ * Menyimpan kategori baru atau update nama
+ */
+function saveCategory(e) {
+    e.preventDefault();
+    const id = document.getElementById('inpCatId').value;
+    const name = document.getElementById('inpCatName').value.trim();
+    const slug = document.getElementById('inpCatSlug').value.trim();
+    const btn = document.getElementById('btnSubmitCat');
+    btn.disabled = true;
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'save_category',
+            category_id: id,
+            name: name,
+            slug: slug
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message, data.success);
+        if (data.success) {
+            resetCategoryForm();
+            loadCategories();
+            // Reload halaman setelah modal ditutup agar filter dan dropdown ikut terupdate
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        showToast('Gagal menyimpan kategori: ' + err, false);
+    })
+    .finally(() => {
+        btn.disabled = false;
+    });
+}
+
+/**
+ * Menghapus kategori
+ */
+function deleteCategory(id, name) {
+    if (!confirm(`Hapus kategori "${name}"? Jadwal yang menggunakan kategori ini akan otomatis dialihkan ke kategori "Reguler".`)) {
+        return;
+    }
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'delete_category',
+            category_id: id
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message, data.success);
+        if (data.success) {
+            loadCategories();
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        showToast('Gagal menghapus kategori: ' + err, false);
+    });
+}
+
+/**
+ * Escape karakter HTML
+ */
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 }
 </script>
 

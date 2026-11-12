@@ -9,6 +9,7 @@ require_once __DIR__ . '/includes/header.php';
 
 $db = get_db_connection();
 $active_category = get_setting('active_category', 'reguler');
+$categories = get_all_categories();
 $today_num = (string)$time_info['day_number'];
 
 // Ambil semua jadwal untuk hari ini
@@ -117,13 +118,16 @@ if (is_dir($audio_dir)) {
                     </button>
                     <div class="dropdown">
                         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-override="dropdown" data-bs-toggle="dropdown">
-                            Mode: <?= ucfirst($active_category) ?>
+                            Mode: <?= htmlspecialchars(get_category_name($active_category)) ?>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="#" onclick="changeCategory('reguler')">Reguler</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="changeCategory('ujian')">Ujian</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="changeCategory('shift_1')">Shift 1</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="changeCategory('shift_2')">Shift 2</a></li>
+                            <?php foreach ($categories as $cat): ?>
+                                <li>
+                                    <a class="dropdown-item <?= $active_category === $cat['slug'] ? 'active fw-bold' : '' ?>" href="#" onclick="changeCategory('<?= htmlspecialchars($cat['slug']) ?>')">
+                                        <?= htmlspecialchars($cat['name']) ?>
+                                    </a>
+                                </li>
+                            <?php endforeach; ?>
                         </ul>
                     </div>
                 </div>
