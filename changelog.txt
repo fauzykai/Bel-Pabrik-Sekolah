@@ -1,3 +1,11 @@
+[2026-11-17] Pembaruan Modal Edit File Audio: Kategori Audio & Tombol Edit
+- Mengubah tombol 'Rename' menjadi tombol 'Edit' di setiap item koleksi audio.
+- Memperluas modal popup menjadi "Edit File Audio (Nama & Kategori)":
+  * Dapat mengubah nama file mp3/wav/ogg dengan ekstensi terkunci aman.
+  * Dapat menentukan kategori file audio: 'utama', 'intro outro', 'kurir', 'pengumuman', atau 'lainnya'.
+- Menyimpan metadata kategori ke tabel `audio_file_meta` dan menampilkan badge kategori pada setiap baris audio.
+- Sinkronisasi otomatis referensi database (`schedules`, `iot_buttons`, `audio_variables`) jika nama file diubah.
+
 [2026-11-17] Fitur Variabel Audio Dinamis (Audio Alias / Macros)
 - Penambahan tabel SQLite `audio_variables`:
   * Kolom: `id`, `var_name` (nama alias misal 'NOTIF', 'MASUK', 'PULANG'), `audio_file` (file fisik target), `description`, `updated_at`.

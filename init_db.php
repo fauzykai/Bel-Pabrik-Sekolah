@@ -179,6 +179,13 @@ try {
         $stmt_var->execute($v);
     }
 
+    // 9. Tabel Metadata Kategori Audio (File Audio Category)
+    $db->exec("CREATE TABLE IF NOT EXISTS audio_file_meta (
+        filename TEXT PRIMARY KEY,
+        category TEXT DEFAULT 'utama',      -- 'intro_outro', 'utama', 'kurir', dll
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
     // Inisialisasi Pengaturan Default
     $default_settings = [
         ['volume', '80', 'Volume master hardware Linux (0-100%)'],

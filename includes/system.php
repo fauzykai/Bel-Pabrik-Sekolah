@@ -513,3 +513,41 @@ function resolve_audio_sequence($seq_str) {
     }
     return $resolved;
 }
+
+/**
+ * Mengambil metadata kategori semua file audio
+ *
+ * @return array Key-value [filename => category]
+ */
+function get_all_audio_categories() {
+    try {
+        $db = get_db_connection();
+        $db->exec("CREATE TABLE IF NOT EXISTS audio_file_meta (
+            filename TEXT PRIMARY KEY,
+            category TEXT DEFAULT 'utama',
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        $rows = $db->query("SELECT filename, category FROM audio_file_meta")->fetchAll(PDO::FETCH_KEY_PAIR);
+        return $rows ?: [];
+    } catch (Exception $e) {
+        return [];
+    }
+}
+
+/**
+ * Menyimpan atau memperbarui kategori file audio
+ *
+ * @param string $filename Nama file audio
+ * @param string $category Kategori (contoh: 'intro outro', 'utama', 'kurir')
+ * @return bool
+ */
+function set_audio_category($filename, $category) {
+    try {
+        $db = get_db_connection();
+        $stmt = $db->prepare("INSERT INTO audio_file_meta (filename, category, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+                              ON CONFLICT(filename) DO UPDATE SET category = excluded.category, updated_at = CURRENT_TIMESTAMP");
+        return $stmt->execute([$filename, $category]);
+    } catch (Exception $e) {
+        return false;
+    }
+}
