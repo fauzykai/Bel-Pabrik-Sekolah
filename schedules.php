@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/prayer.php';
 $db = get_db_connection();
 $today_prayers = get_today_prayer_times();
 $categories = get_all_categories();
+$audio_variables = get_all_audio_variables();
 
 $filter_category = $_GET['cat'] ?? 'all';
 if ($filter_category !== 'all') {
@@ -118,16 +119,35 @@ $days_map = [
                     <div class="bg-light p-2 rounded mb-2 small text-secondary">
                         <div class="d-flex flex-wrap align-items-center gap-1 font-monospace" style="font-size: 0.75rem;">
                             <span class="badge bg-secondary">Rangkaian Audio:</span>
-                            <?php if (!empty($s['audio_intro'])): ?>
-                                <span class="badge bg-info text-dark" title="Audio Pembuka"><i class="bi bi-play-circle me-1"></i>Intro: <?= htmlspecialchars($s['audio_intro']) ?></span>
+                            <?php if (!empty($s['audio_intro'])): 
+                                $real_intro = resolve_audio_file($s['audio_intro']);
+                                $is_var_intro = ($real_intro !== $s['audio_intro']);
+                            ?>
+                                <span class="badge bg-info text-dark" title="<?= $is_var_intro ? 'Variabel memutar file: ' . htmlspecialchars($real_intro) : 'Audio Pembuka' ?>">
+                                    <i class="bi bi-play-circle me-1"></i>Intro: <?= htmlspecialchars($s['audio_intro']) ?>
+                                    <?= $is_var_intro ? '<span class="text-muted fw-normal">(' . htmlspecialchars($real_intro) . ')</span>' : '' ?>
+                                </span>
                                 <i class="bi bi-arrow-right text-muted"></i>
                             <?php endif; ?>
 
-                            <span class="badge bg-primary" title="Audio Utama"><i class="bi bi-bell-fill me-1"></i>Utama: <?= htmlspecialchars($s['audio_file']) ?></span>
+                            <?php 
+                                $real_main = resolve_audio_file($s['audio_file']);
+                                $is_var_main = ($real_main !== $s['audio_file']);
+                            ?>
+                            <span class="badge bg-primary" title="<?= $is_var_main ? 'Variabel memutar file: ' . htmlspecialchars($real_main) : 'Audio Utama' ?>">
+                                <i class="bi bi-bell-fill me-1"></i>Utama: <?= htmlspecialchars($s['audio_file']) ?>
+                                <?= $is_var_main ? '<span class="text-light opacity-75 fw-normal">(' . htmlspecialchars($real_main) . ')</span>' : '' ?>
+                            </span>
 
-                            <?php if (!empty($s['audio_outro'])): ?>
+                            <?php if (!empty($s['audio_outro'])): 
+                                $real_outro = resolve_audio_file($s['audio_outro']);
+                                $is_var_outro = ($real_outro !== $s['audio_outro']);
+                            ?>
                                 <i class="bi bi-arrow-right text-muted"></i>
-                                <span class="badge bg-dark" title="Audio Penutup"><i class="bi bi-stop-circle me-1"></i>Outro: <?= htmlspecialchars($s['audio_outro']) ?></span>
+                                <span class="badge bg-dark" title="<?= $is_var_outro ? 'Variabel memutar file: ' . htmlspecialchars($real_outro) : 'Audio Penutup' ?>">
+                                    <i class="bi bi-stop-circle me-1"></i>Outro: <?= htmlspecialchars($s['audio_outro']) ?>
+                                    <?= $is_var_outro ? '<span class="text-secondary fw-normal">(' . htmlspecialchars($real_outro) . ')</span>' : '' ?>
+                                </span>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -291,9 +311,18 @@ $days_map = [
                             <div class="input-group input-group-sm">
                                 <select class="form-select" name="audio_intro" id="schAudioIntro">
                                     <option value="">-- (Tidak Ada Intro / Langsung Utama) --</option>
-                                    <?php foreach ($audio_files as $audio): ?>
-                                        <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
-                                    <?php endforeach; ?>
+                                    <?php if (!empty($audio_variables)): ?>
+                                        <optgroup label="⭐ Variabel Audio Dinamis">
+                                            <?php foreach ($audio_variables as $v): ?>
+                                                <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)</option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                    <optgroup label="📁 File Audio Fisik">
+                                        <?php foreach ($audio_files as $audio): ?>
+                                            <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
                                 </select>
                                 <button type="button" class="btn btn-outline-secondary" onclick="previewSelectedAudio('schAudioIntro')">
                                     <i class="bi bi-play-circle"></i> Tes Dengar
@@ -311,7 +340,7 @@ $days_map = [
                                 <div class="btn-group btn-group-sm" role="group">
                                     <input type="radio" class="btn-check" name="audio_source_type" id="src_file" value="file" checked onchange="toggleAudioSource('file')">
                                     <label class="btn btn-outline-secondary py-0 px-2" style="font-size: 0.75rem;" for="src_file">
-                                        <i class="bi bi-file-earmark-music me-1"></i>Pilih File
+                                        <i class="bi bi-file-earmark-music me-1"></i>Pilih File / Variabel
                                     </label>
 
                                     <input type="radio" class="btn-check" name="audio_source_type" id="src_tts" value="tts" onchange="toggleAudioSource('tts')">
@@ -321,17 +350,29 @@ $days_map = [
                                 </div>
                             </div>
 
-                            <!-- Pilihan 1: Dropdown File Audio Biasa -->
+                            <!-- Pilihan 1: Dropdown File Audio Biasa & Variabel -->
                             <div id="blockAudioFileSelect">
                                 <div class="input-group input-group-sm">
                                     <select class="form-select border-primary" name="audio_file" id="schAudio" required>
-                                        <?php foreach ($audio_files as $audio): ?>
-                                            <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
-                                        <?php endforeach; ?>
+                                        <?php if (!empty($audio_variables)): ?>
+                                            <optgroup label="⭐ Variabel Audio Dinamis">
+                                                <?php foreach ($audio_variables as $v): ?>
+                                                    <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)</option>
+                                                <?php endforeach; ?>
+                                            </optgroup>
+                                        <?php endif; ?>
+                                        <optgroup label="📁 File Audio Fisik">
+                                            <?php foreach ($audio_files as $audio): ?>
+                                                <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
                                     </select>
                                     <button type="button" class="btn btn-primary" onclick="previewSelectedAudio('schAudio')">
                                         <i class="bi bi-play-circle"></i> Tes Dengar
                                     </button>
+                                </div>
+                                <div class="form-text small" style="font-size: 0.72rem;">
+                                    *Pilih <strong>VAR:...</strong> agar jika besok Anda ingin ganti mp3, cukup ganti isi variabelnya saja tanpa mengubah jadwal alarm satu per satu.
                                 </div>
                             </div>
 
@@ -382,9 +423,18 @@ $days_map = [
                             <div class="input-group input-group-sm">
                                 <select class="form-select" name="audio_outro" id="schAudioOutro">
                                     <option value="">-- (Tidak Ada Outro) --</option>
-                                    <?php foreach ($audio_files as $audio): ?>
-                                        <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
-                                    <?php endforeach; ?>
+                                    <?php if (!empty($audio_variables)): ?>
+                                        <optgroup label="⭐ Variabel Audio Dinamis">
+                                            <?php foreach ($audio_variables as $v): ?>
+                                                <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)</option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                    <optgroup label="📁 File Audio Fisik">
+                                        <?php foreach ($audio_files as $audio): ?>
+                                            <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
                                 </select>
                                 <button type="button" class="btn btn-outline-secondary" onclick="previewSelectedAudio('schAudioOutro')">
                                     <i class="bi bi-play-circle"></i> Tes Dengar
@@ -807,10 +857,19 @@ function openEditScheduleModal(btn) {
  */
 function previewSelectedAudio(selectId) {
     const select = document.getElementById(selectId);
-    const filename = select ? select.value : '';
+    let filename = select ? select.value : '';
     if (!filename) {
         showToast('Pilih file audio terlebih dahulu', false);
         return;
+    }
+
+    // Jika yang dipilih adalah variabel VAR:NOTIF, ambil file fisik yang ada di teks option
+    if (filename.startsWith('VAR:')) {
+        const selectedOpt = select.options[select.selectedIndex];
+        const match = selectedOpt ? selectedOpt.textContent.match(/\((.*?)\)/) : null;
+        if (match && match[1]) {
+            filename = match[1];
+        }
     }
 
     const player = document.getElementById('browserAudioPreview');

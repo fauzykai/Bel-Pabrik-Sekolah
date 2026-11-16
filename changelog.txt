@@ -1,3 +1,15 @@
+[2026-11-17] Fitur Variabel Audio Dinamis (Audio Alias / Macros)
+- Penambahan tabel SQLite `audio_variables`:
+  * Kolom: `id`, `var_name` (nama alias misal 'NOTIF', 'MASUK', 'PULANG'), `audio_file` (file fisik target), `description`, `updated_at`.
+  * Inisialisasi otomatis via `init_db.php` dengan default: `VAR:NOTIF` -> `notif_default.mp3`, `VAR:MASUK` -> `bel-masuk.wav`, `VAR:ISTIRAHAT` -> `bel-istirahat.wav`, `VAR:PULANG` -> `bel-pulang.wav`.
+- Mesin Resolver Variabel Audio (`includes/system.php`):
+  * Fungsi `resolve_audio_file()` & `resolve_audio_sequence()` menerjemahkan tag variabel (seperti `VAR:NOTIF`) menjadi nama file mp3/wav fisik saat pemutaran bel.
+  * Terintegrasi dengan pemutar langsung `play_audio_direct()` dan daemon background `service/scheduler.php`.
+- Antarmuka Pengguna:
+  * Halaman Koleksi Audio (`audio.php`): Ditambahkan widget ringkasan "Variabel Audio Aktif" dan modal "Kelola Variabel" untuk membuat alias baru atau mengganti file target hanya dalam 1 klik.
+  * Halaman Jadwal (`schedules.php`) & Bel IoT (`iot.php`): Dropdown pilihan audio intro/utama/outro kini memiliki optgroup `⭐ Variabel Audio Dinamis` (misal: `VAR:NOTIF (notif_default.mp3)`).
+  * Pengguna cukup mengeset jadwal dengan `VAR:NOTIF`. Jika di masa mendatang ingin mengganti suaranya, cukup ubah file target di variabel tersebut tanpa harus mengedit jadwal satu per satu.
+
 [2026-11-17] Pembaruan Halaman Kelola Audio: Fitur Rename File & Hapus Seeker Player
 - Mengganti elemen player seeker native (`<audio controls>`) yang memakan tempat dengan tombol ringkas `Play` / `Stop`.
 - Menambahkan fitur Rename File Audio:

@@ -33,18 +33,19 @@ $last_checked_date = '';
  * @return bool Berhasil atau gagal
  */
 function play_audio_file($filename) {
-    $audio_path = realpath(__DIR__ . '/../uploads/audio/' . $filename);
+    $real_filename = resolve_audio_file($filename);
+    $audio_path = realpath(__DIR__ . '/../uploads/audio/' . $real_filename);
     if (!$audio_path || !file_exists($audio_path)) {
-        echo "[ERROR] File audio tidak ditemukan: {$filename}\n";
+        echo "[ERROR] File audio tidak ditemukan: {$filename} (resolved: {$real_filename})\n";
         return false;
     }
 
-    echo "[PLAYING] Memutar: {$filename} ...\n";
+    echo "[PLAYING] Memutar: {$filename}" . ($filename !== $real_filename ? " -> {$real_filename}" : "") . " ...\n";
 
     if (is_linux_os()) {
         $safe_path = escapeshellarg($audio_path);
         // Putar langsung ke perangkat output audio hardware
-        if (substr($filename, -4) === '.wav') {
+        if (substr($real_filename, -4) === '.wav') {
             $cmd = "aplay -q {$safe_path} || mpg123 -q {$safe_path} || mpv --no-video {$safe_path}";
         } else {
             $cmd = "mpg123 -q {$safe_path} || mpv --no-video {$safe_path}";

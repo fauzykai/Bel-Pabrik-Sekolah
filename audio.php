@@ -115,20 +115,67 @@ foreach ($scanned as $f) {
         ];
     }
 }
+$audio_variables = get_all_audio_variables();
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h5 class="fw-bold mb-0">Koleksi Suara Bel</h5>
-        <span class="text-secondary small">Upload, buat suara teks TTS, dan kelola audio bel</span>
+        <h5 class="fw-bold mb-0">Koleksi Suara & Variabel Bel</h5>
+        <span class="text-secondary small">Kelola file fisik audio, variabel alias dinamis, dan TTS</span>
     </div>
     <div class="d-flex gap-1">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#variableModal">
+            <i class="bi bi-braces-asterisk me-1"></i> Variabel Audio
+        </button>
         <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#ttsModal">
             <i class="bi bi-megaphone me-1"></i> Buat TTS
         </button>
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
             <i class="bi bi-cloud-arrow-up me-1"></i> Upload Audio
         </button>
+    </div>
+</div>
+
+<!-- Widget Ringkasan Variabel Audio -->
+<div class="card mb-3 bg-white border-primary">
+    <div class="card-header bg-transparent py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold text-primary small text-uppercase">
+            <i class="bi bi-braces-asterisk me-1"></i> Variabel Audio Aktif
+        </span>
+        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="modal" data-bs-target="#variableModal">
+            <i class="bi bi-gear me-1"></i> Kelola Variabel
+        </button>
+    </div>
+    <div class="card-body p-2">
+        <?php if (empty($audio_variables)): ?>
+            <div class="text-muted small p-2">Belum ada variabel audio. Klik "Kelola Variabel" untuk menambahkan.</div>
+        <?php else: ?>
+            <div class="row g-2">
+                <?php foreach ($audio_variables as $v): ?>
+                    <div class="col-12 col-md-6 col-lg-3">
+                        <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge bg-primary font-monospace fw-bold me-1">VAR:<?= htmlspecialchars($v['var_name']) ?></span>
+                                <span class="small d-block text-truncate text-secondary mt-1 font-monospace" style="max-width: 170px;" title="<?= htmlspecialchars($v['audio_file']) ?>">
+                                    <i class="bi bi-arrow-right-short"></i> <?= htmlspecialchars($v['audio_file']) ?>
+                                </span>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-link text-secondary p-0" onclick="playBrowserAudio('uploads/audio/<?= rawurlencode($v['audio_file']) ?>', this)" title="Dengar">
+                                    <i class="bi bi-play-circle fs-5"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-link text-primary p-0" onclick="editVariableFromCard(<?= $v['id'] ?>, '<?= htmlspecialchars($v['var_name']) ?>', '<?= htmlspecialchars($v['audio_file']) ?>', '<?= htmlspecialchars($v['description']) ?>')" title="Ubah File Target">
+                                    <i class="bi bi-pencil-square fs-5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <div class="text-muted" style="font-size: 0.72rem; margin-top: 6px;">
+                <i class="bi bi-info-circle me-1"></i> Gunakan variabel di atas pada formulir jadwal bel. Jika Anda mengganti file di dalam variabel, seluruh jadwal bel terkait akan otomatis memakai file baru tanpa perlu diedit satu per satu.
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -183,6 +230,68 @@ foreach ($scanned as $f) {
                 </div>
             <?php endforeach; ?>
         <?php endif; ?>
+    </div>
+</div>
+
+<!-- Modal Kelola Variabel Audio -->
+<div class="modal fade" id="variableModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-braces-asterisk text-primary me-1"></i> Kelola Variabel Audio (Alias Dinamis)
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Form Tambah / Edit Variabel -->
+                <form id="formVariable" onsubmit="saveAudioVariable(event)" class="card p-3 bg-light border mb-3">
+                    <input type="hidden" id="inpVarId" value="0">
+                    <span class="small fw-bold text-secondary text-uppercase mb-2" id="varFormTitle">
+                        <i class="bi bi-plus-circle me-1"></i> Tambah Variabel Audio Baru
+                    </span>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-4">
+                            <label class="form-label small fw-semibold mb-1">Nama Variabel:</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text font-monospace">VAR:</span>
+                                <input type="text" class="form-control font-monospace text-uppercase" id="inpVarName" placeholder="CONTOH: NOTIF" required>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label class="form-label small fw-semibold mb-1">File Audio Fisik Target:</label>
+                            <select class="form-select form-select-sm" id="inpVarAudio" required>
+                                <option value="">-- Pilih File Audio --</option>
+                                <?php foreach ($audio_list as $a): ?>
+                                    <option value="<?= htmlspecialchars($a['name']) ?>"><?= htmlspecialchars($a['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label class="form-label small fw-semibold mb-1">Keterangan:</label>
+                            <input type="text" class="form-control form-control-sm" id="inpVarDesc" placeholder="Keterangan singkat">
+                        </div>
+                        <div class="col-12 d-flex justify-content-end gap-1 mt-2">
+                            <button type="button" class="btn btn-light btn-sm border d-none" id="btnCancelEditVar" onclick="resetVariableForm()">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitVar">
+                                <i class="bi bi-check-lg me-1"></i> Simpan Variabel
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Daftar Variabel yang Ada -->
+                <span class="small fw-bold text-secondary text-uppercase d-block mb-2">
+                    <i class="bi bi-list-check me-1"></i> Daftar Variabel Terdaftar
+                </span>
+                <div class="list-group list-group-flush border rounded small" id="variableListContainer">
+                    <!-- Dimuat via JavaScript loadAudioVariables() -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -345,6 +454,164 @@ function resetPlayBtn(btn) {
     btn.classList.remove('btn-secondary');
     btn.classList.add('btn-outline-secondary');
     btn.innerHTML = '<i class="bi bi-play-circle me-1"></i> <span>Play</span>';
+}
+
+/**
+ * Muat daftar variabel audio ke dalam modal
+ */
+function loadAudioVariables() {
+    const container = document.getElementById('variableListContainer');
+    if (!container) return;
+    container.innerHTML = '<div class="p-3 text-center text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat variabel...</div>';
+
+    fetch('api/schedule_action.php?action=get_variables')
+    .then(res => res.json())
+    .then(data => {
+        if (!data.success) {
+            container.innerHTML = `<div class="p-3 text-center text-danger">${data.message}</div>`;
+            return;
+        }
+
+        const vars = data.variables || [];
+        if (vars.length === 0) {
+            container.innerHTML = '<div class="p-3 text-center text-muted">Belum ada variabel audio.</div>';
+            return;
+        }
+
+        let html = '';
+        vars.forEach(v => {
+            html += `<div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                <div>
+                    <span class="badge bg-primary font-monospace fs-6">VAR:${escapeHtml(v.var_name)}</span>
+                    <span class="fw-semibold text-dark ms-2 font-monospace"><i class="bi bi-arrow-right-short"></i> ${escapeHtml(v.audio_file)}</span>
+                    ${v.description ? `<span class="d-block text-muted small mt-1">${escapeHtml(v.description)}</span>` : ''}
+                </div>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary py-0 px-2" onclick="editVariable(${v.id}, '${escapeHtml(v.var_name)}', '${escapeHtml(v.audio_file)}', '${escapeHtml(v.description || '')}')" title="Edit">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger py-0 px-2" onclick="deleteVariable(${v.id}, '${escapeHtml(v.var_name)}')" title="Hapus">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>`;
+        });
+        container.innerHTML = html;
+    })
+    .catch(err => {
+        container.innerHTML = `<div class="p-3 text-center text-danger">Koneksi terputus: ${err}</div>`;
+    });
+}
+
+function resetVariableForm() {
+    document.getElementById('inpVarId').value = '0';
+    document.getElementById('inpVarName').value = '';
+    document.getElementById('inpVarName').disabled = false;
+    document.getElementById('inpVarAudio').value = '';
+    document.getElementById('inpVarDesc').value = '';
+    document.getElementById('varFormTitle').innerHTML = '<i class="bi bi-plus-circle me-1"></i> Tambah Variabel Audio Baru';
+    document.getElementById('btnSubmitVar').innerHTML = '<i class="bi bi-check-lg me-1"></i> Simpan Variabel';
+    document.getElementById('btnCancelEditVar').classList.add('d-none');
+}
+
+function editVariable(id, name, file, desc) {
+    document.getElementById('inpVarId').value = id;
+    document.getElementById('inpVarName').value = name;
+    document.getElementById('inpVarAudio').value = file;
+    document.getElementById('inpVarDesc').value = desc;
+    document.getElementById('varFormTitle').innerHTML = '<i class="bi bi-pencil me-1"></i> Edit Variabel Audio';
+    document.getElementById('btnSubmitVar').innerHTML = '<i class="bi bi-check-lg me-1"></i> Perbarui Variabel';
+    document.getElementById('btnCancelEditVar').classList.remove('d-none');
+    document.getElementById('inpVarAudio').focus();
+}
+
+function editVariableFromCard(id, name, file, desc) {
+    const modalEl = document.getElementById('variableModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+    editVariable(id, name, file, desc);
+}
+
+function saveAudioVariable(e) {
+    e.preventDefault();
+    const id = document.getElementById('inpVarId').value;
+    const name = document.getElementById('inpVarName').value.trim();
+    const audio = document.getElementById('inpVarAudio').value;
+    const desc = document.getElementById('inpVarDesc').value.trim();
+
+    const btn = document.getElementById('btnSubmitVar');
+    btn.disabled = true;
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'save_variable',
+            variable_id: id,
+            var_name: name,
+            audio_file: audio,
+            description: desc
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message, data.success);
+        if (data.success) {
+            resetVariableForm();
+            loadAudioVariables();
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        showToast('Gagal menyimpan variabel: ' + err, false);
+    })
+    .finally(() => {
+        btn.disabled = false;
+    });
+}
+
+function deleteVariable(id, name) {
+    if (!confirm(`Hapus variabel "VAR:${name}"? Jadwal yang memakai variabel ini akan otomatis dikembalikan ke file audio fisiknya.`)) {
+        return;
+    }
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'delete_variable',
+            variable_id: id
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message, data.success);
+        if (data.success) {
+            loadAudioVariables();
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        showToast('Gagal menghapus variabel: ' + err, false);
+    });
+}
+
+// Buka dan load data saat modal variabel dibuka
+document.addEventListener('DOMContentLoaded', () => {
+    const varModal = document.getElementById('variableModal');
+    if (varModal) {
+        varModal.addEventListener('show.bs.modal', loadAudioVariables);
+    }
+});
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 }
 
 /**

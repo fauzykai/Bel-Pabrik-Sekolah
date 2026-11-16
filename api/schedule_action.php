@@ -279,6 +279,102 @@ try {
             schedule_json_response(true, "Kategori '{$cat['name']}' berhasil dihapus (Jadwal terkait dipindahkan ke Reguler)");
             break;
 
+        case 'get_variables':
+            // Mengambil seluruh variabel audio
+            $variables = get_all_audio_variables();
+            schedule_json_response(true, 'Variabel audio berhasil dimuat', ['variables' => $variables]);
+            break;
+
+        case 'save_variable':
+            // Menambah atau mengupdate variabel audio
+            $var_id = (int)($_POST['variable_id'] ?? 0);
+            $var_name = strtoupper(trim($_POST['var_name'] ?? ''));
+            // Bersihkan format variabel (hanya huruf besar, angka, underscore)
+            $var_name = preg_replace('/[^A-Z0-9_]/', '', $var_name);
+            $audio_file = trim($_POST['audio_file'] ?? '');
+            $desc = trim($_POST['description'] ?? '');
+
+            if (empty($var_name) || empty($audio_file)) {
+                schedule_json_response(false, 'Nama Variabel dan File Audio Target wajib diisi');
+            }
+
+            // Pastikan file audio ada
+            $audio_path = __DIR__ . '/../uploads/audio/' . basename($audio_file);
+            if (!file_exists($audio_path)) {
+                schedule_json_response(false, "File audio '{$audio_file}' tidak ditemukan di folder uploads/audio/");
+            }
+
+            if ($var_id > 0) {
+                // Edit variabel
+                $stmt_chk = $db->prepare("SELECT * FROM audio_variables WHERE id = ?");
+                $stmt_chk->execute([$var_id]);
+                $existing = $stmt_chk->fetch(PDO::FETCH_ASSOC);
+                if (!$existing) {
+                    schedule_json_response(false, 'Variabel tidak ditemukan');
+                }
+
+                $stmt_chk_name = $db->prepare("SELECT id FROM audio_variables WHERE UPPER(var_name) = UPPER(?) AND id != ?");
+                $stmt_chk_name->execute([$var_name, $var_id]);
+                if ($stmt_chk_name->fetch()) {
+                    schedule_json_response(false, "Variabel '{$var_name}' sudah ada.");
+                }
+
+                $stmt_upd = $db->prepare("UPDATE audio_variables SET var_name = ?, audio_file = ?, description = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+                $stmt_upd->execute([$var_name, $audio_file, $desc, $var_id]);
+
+                // Jika nama variabel diubah, update juga referensi di schedules dan iot_buttons
+                $old_ref = 'VAR:' . $existing['var_name'];
+                $new_ref = 'VAR:' . $var_name;
+                if ($old_ref !== $new_ref) {
+                    $db->prepare("UPDATE schedules SET audio_file = ? WHERE audio_file = ?")->execute([$new_ref, $old_ref]);
+                    $db->prepare("UPDATE schedules SET audio_intro = ? WHERE audio_intro = ?")->execute([$new_ref, $old_ref]);
+                    $db->prepare("UPDATE schedules SET audio_outro = ? WHERE audio_outro = ?")->execute([$new_ref, $old_ref]);
+                    $db->prepare("UPDATE iot_buttons SET audio_file = ? WHERE audio_file = ?")->execute([$new_ref, $old_ref]);
+                    $db->prepare("UPDATE iot_buttons SET audio_intro = ? WHERE audio_intro = ?")->execute([$new_ref, $old_ref]);
+                    $db->prepare("UPDATE iot_buttons SET audio_outro = ? WHERE audio_outro = ?")->execute([$new_ref, $old_ref]);
+                }
+
+                schedule_json_response(true, "Variabel '{$var_name}' berhasil diperbarui -> {$audio_file}");
+            } else {
+                // Tambah baru
+                $stmt_chk_name = $db->prepare("SELECT id FROM audio_variables WHERE UPPER(var_name) = UPPER(?)");
+                $stmt_chk_name->execute([$var_name]);
+                if ($stmt_chk_name->fetch()) {
+                    schedule_json_response(false, "Variabel '{$var_name}' sudah terdaftar. Gunakan nama lain.");
+                }
+
+                $stmt_ins = $db->prepare("INSERT INTO audio_variables (var_name, audio_file, description) VALUES (?, ?, ?)");
+                $stmt_ins->execute([$var_name, $audio_file, $desc]);
+
+                schedule_json_response(true, "Variabel '{$var_name}' berhasil ditambahkan -> {$audio_file}");
+            }
+            break;
+
+        case 'delete_variable':
+            // Menghapus variabel audio
+            $var_id = (int)($_POST['variable_id'] ?? 0);
+            $stmt_chk = $db->prepare("SELECT * FROM audio_variables WHERE id = ?");
+            $stmt_chk->execute([$var_id]);
+            $existing = $stmt_chk->fetch(PDO::FETCH_ASSOC);
+
+            if (!$existing) {
+                schedule_json_response(false, 'Variabel tidak ditemukan');
+            }
+
+            // Ubah jadwal & tombol yang menggunakan VAR ini menjadi file fisik aslinya agar tetap bunyi normal
+            $ref = 'VAR:' . $existing['var_name'];
+            $target_file = $existing['audio_file'];
+            $db->prepare("UPDATE schedules SET audio_file = ? WHERE audio_file = ?")->execute([$target_file, $ref]);
+            $db->prepare("UPDATE schedules SET audio_intro = ? WHERE audio_intro = ?")->execute([$target_file, $ref]);
+            $db->prepare("UPDATE schedules SET audio_outro = ? WHERE audio_outro = ?")->execute([$target_file, $ref]);
+            $db->prepare("UPDATE iot_buttons SET audio_file = ? WHERE audio_file = ?")->execute([$target_file, $ref]);
+            $db->prepare("UPDATE iot_buttons SET audio_intro = ? WHERE audio_intro = ?")->execute([$target_file, $ref]);
+            $db->prepare("UPDATE iot_buttons SET audio_outro = ? WHERE audio_outro = ?")->execute([$target_file, $ref]);
+
+            $db->prepare("DELETE FROM audio_variables WHERE id = ?")->execute([$var_id]);
+            schedule_json_response(true, "Variabel '{$existing['var_name']}' dihapus. Jadwal yang memakainya dikembalikan ke file fisik '{$target_file}'");
+            break;
+
         default:
             schedule_json_response(false, 'Aksi jadwal tidak valid');
             break;

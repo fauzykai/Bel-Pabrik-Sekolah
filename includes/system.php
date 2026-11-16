@@ -268,7 +268,8 @@ function is_worker_running() {
  * @return bool Status apakah perintah pemutaran berhasil diluncurkan
  */
 function play_audio_direct($audio_file_name) {
-    $filepath = __DIR__ . '/../uploads/audio/' . basename($audio_file_name);
+    $real_name = resolve_audio_file($audio_file_name);
+    $filepath = __DIR__ . '/../uploads/audio/' . basename($real_name);
     if (!file_exists($filepath)) {
         return false;
     }
@@ -436,4 +437,79 @@ function get_category_name($slug) {
         }
     }
     return ucfirst(str_replace('_', ' ', $slug));
+}
+
+/**
+ * Mengambil seluruh daftar variabel audio terdaftar di database
+ *
+ * @return array
+ */
+function get_all_audio_variables() {
+    try {
+        $db = get_db_connection();
+        $db->exec("CREATE TABLE IF NOT EXISTS audio_variables (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            var_name TEXT UNIQUE NOT NULL,
+            audio_file TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        return $db->query("SELECT * FROM audio_variables ORDER BY var_name ASC")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        return [];
+    }
+}
+
+/**
+ * Menerjemahkan nama file audio atau variabel audio ke file fisik nyata di folder uploads/audio/
+ * Contoh: resolve_audio_file('VAR:NOTIF') atau resolve_audio_file('NOTIF') -> 'notif_default.mp3'
+ * Jika bukan variabel, mengembalikan nama aslinya.
+ *
+ * @param string $input Nama file atau nama variabel (misal 'VAR:NOTIF' atau 'notif_default.mp3')
+ * @return string Nama file fisik audio
+ */
+function resolve_audio_file($input) {
+    $clean = trim((string)$input);
+    if (empty($clean)) {
+        return '';
+    }
+
+    // Jika berformat 'VAR:NOTIF' atau 'NOTIF' (huruf kapital tanpa ekstensi audio)
+    $var_key = $clean;
+    if (stripos($clean, 'VAR:') === 0) {
+        $var_key = substr($clean, 4);
+    }
+
+    try {
+        $db = get_db_connection();
+        $stmt = $db->prepare("SELECT audio_file FROM audio_variables WHERE UPPER(var_name) = UPPER(?) LIMIT 1");
+        $stmt->execute([$var_key]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row && !empty($row['audio_file'])) {
+            return $row['audio_file'];
+        }
+    } catch (Exception $e) {}
+
+    return $clean;
+}
+
+/**
+ * Menerjemahkan urutan audio (bisa mengandung variabel) yang dipisah tanda '|'
+ *
+ * @param string $seq_str Contoh: "chime-pendek.wav|VAR:NOTIF"
+ * @return array Array nama file fisik audio
+ */
+function resolve_audio_sequence($seq_str) {
+    $items = explode('|', (string)$seq_str);
+    $resolved = [];
+    foreach ($items as $item) {
+        $item = trim($item);
+        if ($item !== '') {
+            $real = resolve_audio_file($item);
+            if (!empty($real)) {
+                $resolved[] = $real;
+            }
+        }
+    }
+    return $resolved;
 }

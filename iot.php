@@ -9,6 +9,7 @@ require_once __DIR__ . '/includes/header.php';
 
 $db = get_db_connection();
 $buttons = $db->query("SELECT * FROM iot_buttons ORDER BY button_number ASC")->fetchAll();
+$audio_variables = get_all_audio_variables();
 
 // Ambil daftar file audio yang tersedia
 $audio_files = [];
@@ -287,9 +288,18 @@ $secondary_stb_ip = get_setting('iot_secondary_stb_ip', '');
                             <div class="input-group input-group-sm">
                                 <select class="form-select" name="audio_intro" id="inpIoTAudioIntro">
                                     <option value="">-- (Tanpa Intro / Langsung Utama) --</option>
-                                    <?php foreach ($audio_files as $audio): ?>
-                                        <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
-                                    <?php endforeach; ?>
+                                    <?php if (!empty($audio_variables)): ?>
+                                        <optgroup label="⭐ Variabel Audio Dinamis">
+                                            <?php foreach ($audio_variables as $v): ?>
+                                                <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)</option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                    <optgroup label="📁 File Audio Fisik">
+                                        <?php foreach ($audio_files as $audio): ?>
+                                            <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
                                 </select>
                                 <button type="button" class="btn btn-outline-secondary" onclick="previewSelectedAudio('inpIoTAudioIntro')">
                                     <i class="bi bi-play-circle"></i>
@@ -302,9 +312,18 @@ $secondary_stb_ip = get_setting('iot_secondary_stb_ip', '');
                             <label class="form-label small fw-semibold mb-1 text-primary">2. Audio Utama (Wajib)</label>
                             <div class="input-group input-group-sm">
                                 <select class="form-select border-primary" name="audio_file" id="inpIoTAudio" required>
-                                    <?php foreach ($audio_files as $audio): ?>
-                                        <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
-                                    <?php endforeach; ?>
+                                    <?php if (!empty($audio_variables)): ?>
+                                        <optgroup label="⭐ Variabel Audio Dinamis">
+                                            <?php foreach ($audio_variables as $v): ?>
+                                                <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)</option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                    <optgroup label="📁 File Audio Fisik">
+                                        <?php foreach ($audio_files as $audio): ?>
+                                            <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
                                 </select>
                                 <button type="button" class="btn btn-primary" onclick="previewSelectedAudio('inpIoTAudio')">
                                     <i class="bi bi-play-circle"></i>
@@ -318,9 +337,18 @@ $secondary_stb_ip = get_setting('iot_secondary_stb_ip', '');
                             <div class="input-group input-group-sm">
                                 <select class="form-select" name="audio_outro" id="inpIoTAudioOutro">
                                     <option value="">-- (Tanpa Outro) --</option>
-                                    <?php foreach ($audio_files as $audio): ?>
-                                        <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
-                                    <?php endforeach; ?>
+                                    <?php if (!empty($audio_variables)): ?>
+                                        <optgroup label="⭐ Variabel Audio Dinamis">
+                                            <?php foreach ($audio_variables as $v): ?>
+                                                <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)</option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                    <optgroup label="📁 File Audio Fisik">
+                                        <?php foreach ($audio_files as $audio): ?>
+                                            <option value="<?= htmlspecialchars($audio) ?>"><?= htmlspecialchars($audio) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
                                 </select>
                                 <button type="button" class="btn btn-outline-secondary" onclick="previewSelectedAudio('inpIoTAudioOutro')">
                                     <i class="bi bi-play-circle"></i>
@@ -571,10 +599,18 @@ function saveMultiStbConfig(e) {
  */
 function previewSelectedAudio(selectId) {
     const select = document.getElementById(selectId);
-    const filename = select ? select.value : '';
+    let filename = select ? select.value : '';
     if (!filename) {
         showToast('Pilih file audio terlebih dahulu', false);
         return;
+    }
+
+    if (filename.startsWith('VAR:')) {
+        const selectedOpt = select.options[select.selectedIndex];
+        const match = selectedOpt ? selectedOpt.textContent.match(/\((.*?)\)/) : null;
+        if (match && match[1]) {
+            filename = match[1];
+        }
     }
 
     const player = document.getElementById('browserAudioPreview');

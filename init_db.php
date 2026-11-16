@@ -158,6 +158,27 @@ try {
         $stmt_cat->execute($c);
     }
 
+    // 8. Tabel Variabel Audio (Audio Alias / Macros)
+    $db->exec("CREATE TABLE IF NOT EXISTS audio_variables (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        var_name TEXT UNIQUE NOT NULL,      -- Nama alias/variabel (misal: 'NOTIF', 'MASUK', 'PULANG')
+        audio_file TEXT NOT NULL,          -- File audio fisik (misal: 'notif_default.mp3')
+        description TEXT DEFAULT '',       -- Keterangan variabel
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
+    // Inisialisasi Variabel Default jika belum ada
+    $default_variables = [
+        ['NOTIF', 'notif_default.mp3', 'Variabel nada notifikasi / pemberitahuan'],
+        ['MASUK', 'bel-masuk.wav', 'Variabel nada bel masuk'],
+        ['ISTIRAHAT', 'bel-istirahat.wav', 'Variabel nada bel istirahat'],
+        ['PULANG', 'bel-pulang.wav', 'Variabel nada bel pulang']
+    ];
+    $stmt_var = $db->prepare("INSERT OR IGNORE INTO audio_variables (var_name, audio_file, description) VALUES (?, ?, ?)");
+    foreach ($default_variables as $v) {
+        $stmt_var->execute($v);
+    }
+
     // Inisialisasi Pengaturan Default
     $default_settings = [
         ['volume', '80', 'Volume master hardware Linux (0-100%)'],
