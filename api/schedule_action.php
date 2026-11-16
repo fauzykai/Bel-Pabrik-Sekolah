@@ -478,6 +478,224 @@ try {
             schedule_json_response(true, "Kategori '{$existing['name']}' dihapus. File yang memakainya dialihkan ke 'utama'");
             break;
 
+        case 'export_schedules':
+            // Export jadwal bel (JSON saja atau ZIP dengan file audio)
+            $with_audio = !empty($_GET['with_audio']) || !empty($_POST['with_audio']);
+
+            // Ambil semua jadwal
+            $schedules = $db->query("SELECT * FROM schedules ORDER BY time ASC")->fetchAll(PDO::FETCH_ASSOC);
+            $categories_list = $db->query("SELECT slug, name, is_system FROM categories ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+            $audio_vars = $db->query("SELECT var_name, audio_file, description FROM audio_variables ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+
+            $export_data = [
+                'app' => 'School Factory Bell',
+                'version' => '2.0',
+                'exported_at' => date('Y-m-d H:i:s'),
+                'with_audio' => $with_audio,
+                'categories' => $categories_list,
+                'audio_variables' => $audio_vars,
+                'schedules' => $schedules
+            ];
+
+            $json_content = json_encode($export_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            $date_str = date('Ymd_His');
+
+            if (!$with_audio) {
+                // Export hanya file JSON jadwal
+                header('Content-Type: application/json; charset=utf-8');
+                header('Content-Disposition: attachment; filename="jadwal_bel_' . $date_str . '.json"');
+                echo $json_content;
+                exit;
+            }
+
+            // Export ZIP lengkap dengan file audio
+            if (!class_exists('ZipArchive')) {
+                schedule_json_response(false, 'PHP ZipArchive extension tidak tersedia di server');
+            }
+
+            $zip_filename = 'jadwal_bel_dengan_audio_' . $date_str . '.zip';
+            $temp_zip = tempnam(sys_get_temp_dir(), 'bell_zip_');
+            $zip = new ZipArchive();
+            if ($zip->open($temp_zip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                schedule_json_response(false, 'Gagal membuat file ZIP export');
+            }
+
+            // Masukkan data JSON jadwal ke dalam ZIP
+            $zip->addFromString('schedules.json', $json_content);
+
+            // Kumpulkan file-file audio yang dirujuk oleh jadwal atau variabel
+            $needed_audios = [];
+            foreach ($schedules as $s) {
+                foreach (['audio_intro', 'audio_file', 'audio_outro'] as $k) {
+                    $raw = trim($s[$k] ?? '');
+                    if (!empty($raw)) {
+                        $resolved = resolve_audio_file($raw);
+                        $needed_audios[$resolved] = true;
+                    }
+                }
+            }
+            foreach ($audio_vars as $v) {
+                if (!empty($v['audio_file'])) {
+                    $needed_audios[$v['audio_file']] = true;
+                }
+            }
+
+            $audio_dir = __DIR__ . '/../uploads/audio/';
+            foreach (array_keys($needed_audios) as $audio_name) {
+                $file_path = $audio_dir . basename($audio_name);
+                if (file_exists($file_path) && is_file($file_path)) {
+                    $zip->addFile($file_path, 'audio/' . basename($audio_name));
+                }
+            }
+
+            $zip->close();
+
+            // Kirim file ZIP ke browser
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="' . $zip_filename . '"');
+            header('Content-Length: ' . filesize($temp_zip));
+            header('Pragma: no-cache');
+            header('Expires: 0');
+            readfile($temp_zip);
+            @unlink($temp_zip);
+            exit;
+
+        case 'import_schedules':
+            // Import jadwal bel dari file JSON atau ZIP
+            if (!isset($_FILES['import_file'])) {
+                schedule_json_response(false, 'Tidak ada file backup yang diunggah');
+            }
+
+            $file = $_FILES['import_file'];
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                schedule_json_response(false, 'Gagal mengunggah file (Kode error: ' . $file['error'] . ')');
+            }
+
+            $import_mode = $_POST['import_mode'] ?? 'merge'; // 'merge' (gabung) atau 'replace' (timpa semua jadwal lama)
+            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+            $json_str = '';
+            $extracted_audios = 0;
+
+            if ($ext === 'json') {
+                $json_str = file_get_contents($file['tmp_name']);
+            } elseif ($ext === 'zip') {
+                if (!class_exists('ZipArchive')) {
+                    schedule_json_response(false, 'PHP ZipArchive extension tidak tersedia di server');
+                }
+
+                $zip = new ZipArchive();
+                if ($zip->open($file['tmp_name']) !== true) {
+                    schedule_json_response(false, 'File ZIP korup atau tidak valid');
+                }
+
+                $json_str = $zip->getFromName('schedules.json');
+                if ($json_str === false) {
+                    $zip->close();
+                    schedule_json_response(false, 'Format ZIP tidak valid (file schedules.json tidak ditemukan di dalam arsip)');
+                }
+
+                // Ekstrak file audio ke uploads/audio/
+                $audio_dir = __DIR__ . '/../uploads/audio/';
+                if (!is_dir($audio_dir)) {
+                    mkdir($audio_dir, 0777, true);
+                }
+
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $entry_name = $zip->getNameIndex($i);
+                    if (strpos($entry_name, 'audio/') === 0 && strlen($entry_name) > 6) {
+                        $audio_basename = basename($entry_name);
+                        $target_path = $audio_dir . $audio_basename;
+                        $content = $zip->getFromIndex($i);
+                        if ($content !== false && !empty($audio_basename)) {
+                            file_put_contents($target_path, $content);
+                            $extracted_audios++;
+                        }
+                    }
+                }
+                $zip->close();
+            } else {
+                schedule_json_response(false, 'Format file harus berupa .json atau .zip');
+            }
+
+            $data = json_decode($json_str, true);
+            if (!is_array($data) || !isset($data['schedules']) || !is_array($data['schedules'])) {
+                schedule_json_response(false, 'Struktur file backup tidak valid atau tidak memiliki data jadwal');
+            }
+
+            $db->beginTransaction();
+            try {
+                // 1. Jika mode replace: hapus seluruh jadwal lama
+                if ($import_mode === 'replace') {
+                    $db->exec("DELETE FROM schedules");
+                }
+
+                // 2. Import Kategori jika ada
+                if (!empty($data['categories']) && is_array($data['categories'])) {
+                    $stmt_cat = $db->prepare("INSERT OR IGNORE INTO categories (slug, name, is_system) VALUES (?, ?, ?)");
+                    foreach ($data['categories'] as $cat) {
+                        if (!empty($cat['slug']) && !empty($cat['name'])) {
+                            $stmt_cat->execute([$cat['slug'], $cat['name'], $cat['is_system'] ?? 0]);
+                        }
+                    }
+                }
+
+                // 3. Import Variabel Audio jika ada
+                if (!empty($data['audio_variables']) && is_array($data['audio_variables'])) {
+                    $stmt_var = $db->prepare("INSERT INTO audio_variables (var_name, audio_file, description) VALUES (?, ?, ?)
+                                              ON CONFLICT(var_name) DO UPDATE SET audio_file = excluded.audio_file, description = excluded.description, updated_at = CURRENT_TIMESTAMP");
+                    foreach ($data['audio_variables'] as $v) {
+                        if (!empty($v['var_name']) && !empty($v['audio_file'])) {
+                            $stmt_var->execute([$v['var_name'], $v['audio_file'], $v['description'] ?? '']);
+                        }
+                    }
+                }
+
+                // 4. Import Jadwal
+                $stmt_insert = $db->prepare("INSERT INTO schedules (name, time, days, audio_intro, audio_file, audio_outro, category, is_active, play_duration, time_type, prayer_name, prayer_offset) 
+                                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+                $imported_count = 0;
+                foreach ($data['schedules'] as $s) {
+                    $name = trim($s['name'] ?? 'Jadwal Import');
+                    $time = trim($s['time'] ?? '07:00');
+                    $days = trim($s['days'] ?? '1,2,3,4,5');
+                    $intro = trim($s['audio_intro'] ?? '');
+                    $main = trim($s['audio_file'] ?? '');
+                    $outro = trim($s['audio_outro'] ?? '');
+                    $category = trim($s['category'] ?? 'reguler');
+                    $active = isset($s['is_active']) ? (int)$s['is_active'] : 1;
+                    $duration = (int)($s['play_duration'] ?? 0);
+                    $time_type = trim($s['time_type'] ?? 'static');
+                    $prayer_name = trim($s['prayer_name'] ?? '');
+                    $prayer_offset = (int)($s['prayer_offset'] ?? 0);
+
+                    if (empty($main)) {
+                        continue; // Lewati jadwal tanpa audio utama
+                    }
+
+                    $stmt_insert->execute([$name, $time, $days, $intro, $main, $outro, $category, $active, $duration, $time_type, $prayer_name, $prayer_offset]);
+                    $imported_count++;
+                }
+
+                $db->commit();
+
+                $msg = "Berhasil mengimpor {$imported_count} jadwal";
+                if ($extracted_audios > 0) {
+                    $msg .= " beserta {$extracted_audios} file audio";
+                }
+                $msg .= $import_mode === 'replace' ? " (mode Timpa Semua)." : " (mode Gabung).";
+
+                schedule_json_response(true, $msg, [
+                    'imported_count' => $imported_count,
+                    'extracted_audios' => $extracted_audios
+                ]);
+            } catch (Exception $e) {
+                $db->rollBack();
+                schedule_json_response(false, 'Gagal mengimpor jadwal: ' . $e->getMessage());
+            }
+            break;
+
         default:
             schedule_json_response(false, 'Aksi jadwal tidak valid');
             break;

@@ -1,3 +1,16 @@
+[2026-11-17] Fitur Export & Import Jadwal Bel (Termasuk Opsi Dengan File Audio)
+- Fitur Export Jadwal (`schedules.php` & `api/schedule_action.php`):
+  * Tombol 'Export' di bagian atas halaman jadwal.
+  * Opsi 1: Export Data Jadwal saja (.JSON) berukuran sangat ringan.
+  * Opsi 2: Export Lengkap dengan File Audio (.ZIP) yang memaketkan `schedules.json`, master kategori, variabel audio, beserta seluruh file audio fisik (.mp3/.wav/.ogg) yang digunakan jadwal tersebut.
+- Fitur Import Jadwal (`schedules.php` & `api/schedule_action.php`):
+  * Tombol 'Import' dengan dukungan file `.json` maupun file arsip `.zip`.
+  * Otomatis mengekstrak file audio dari ZIP langsung ke direktori `uploads/audio/`.
+  * Mode Import: 'Gabungkan dengan Jadwal yang Ada' (Merge) atau 'Timpa Semua' (Replace - menghapus jadwal lama).
+  * Mempertahankan kategori dan variabel audio secara utuh.
+- Pembaruan Setup Linux (`setup.sh`):
+  * Menambahkan dependensi paket `php-zip`, `zip`, dan `unzip` untuk menjamin ketersediaan ekstensi ZipArchive di lingkungan STB Linux Armbian/Debian/Ubuntu.
+
 [2026-11-17] Fitur Emergency 'Stop Audio Now' & Direct URL Endpoint /alarm/stop
 - Endpoint Direct `/alarm/stop` (`alarm/stop.php` & `.htaccess`):
   * Pengguna atau perangkat eksternal dapat memanggil URL `http://<ip-stb>/alarm/stop` untuk menghentikan seketika pemutaran audio bel.

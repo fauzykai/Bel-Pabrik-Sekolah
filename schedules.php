@@ -46,12 +46,18 @@ $days_map = [
 ];
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h5 class="fw-bold mb-0">Manajemen Jadwal Bel</h5>
         <span class="text-secondary small">Setiap jadwal dapat memiliki audio Intro, Utama, dan Outro</span>
     </div>
-    <div class="d-flex gap-1">
+    <div class="d-flex flex-wrap gap-1">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openExportModal()" title="Export Jadwal Bel (JSON / ZIP)">
+            <i class="bi bi-download me-1"></i> Export
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openImportModal()" title="Import Jadwal Bel dari File">
+            <i class="bi bi-upload me-1"></i> Import
+        </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openCategoryModal()">
             <i class="bi bi-tag me-1"></i> Kelola Kategori
         </button>
@@ -559,6 +565,106 @@ $days_map = [
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Export Jadwal -->
+<div class="modal fade" id="exportScheduleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-download text-primary me-1"></i> Export Jadwal Bel
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Unduh cadangan data seluruh jadwal bel, master kategori, dan variabel audio. Anda dapat memilih untuk mengikutsertakan file fisik audio (.mp3 / .wav) atau hanya data jadwal saja.
+                </p>
+
+                <div class="card p-3 bg-light border mb-3">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="export_type" id="exp_json" value="0" checked>
+                        <label class="form-check-label fw-semibold small" for="exp_json">
+                            Hanya Data Jadwal (File .JSON)
+                        </label>
+                        <span class="text-muted d-block small" style="font-size: 0.72rem;">
+                            Ukuran sangat kecil (beberapa KB). Cocok jika file audio di STB penerima sudah lengkap.
+                        </span>
+                    </div>
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="radio" name="export_type" id="exp_zip" value="1">
+                        <label class="form-check-label fw-semibold small text-primary" for="exp_zip">
+                            Lengkap dengan File Audio (File .ZIP)
+                        </label>
+                        <span class="text-muted d-block small" style="font-size: 0.72rem;">
+                            Paket arsip ZIP berisi file <code>schedules.json</code> beserta seluruh file MP3/WAV/OGG yang digunakan jadwal bel ini.
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" onclick="executeExportSchedules()">
+                    <i class="bi bi-download me-1"></i> Mulai Download Export
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Import Jadwal -->
+<div class="modal fade" id="importScheduleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-upload text-primary me-1"></i> Import Jadwal Bel
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formImportSchedule" onsubmit="executeImportSchedules(event)">
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">
+                        Pilih file backup jadwal berformat <strong>.json</strong> (hanya data) atau <strong>.zip</strong> (lengkap dengan file audio).
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Pilih File Backup (.json / .zip)</label>
+                        <input type="file" class="form-control" id="inpImportFile" accept=".json,.zip" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold d-block mb-1">Metode Import:</label>
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="radio" name="import_mode" id="mode_merge" value="merge" checked>
+                            <label class="form-check-label small fw-semibold" for="mode_merge">
+                                Gabungkan dengan Jadwal yang Ada (Rekomendasi)
+                            </label>
+                            <span class="text-muted d-block small" style="font-size: 0.72rem;">
+                                Menambahkan jadwal dari file backup tanpa menghapus jadwal yang sudah ada sekarang.
+                            </span>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="import_mode" id="mode_replace" value="replace">
+                            <label class="form-check-label small fw-semibold text-danger" for="mode_replace">
+                                Timpa Semua (Hapus Seluruh Jadwal Lama)
+                            </label>
+                            <span class="text-muted d-block small" style="font-size: 0.72rem;">
+                                Seluruh jadwal lama akan dihapus dan digantikan murni oleh jadwal dari file backup ini.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmitImport">
+                        <i class="bi bi-upload me-1"></i> <span id="btnSubmitImportText">Mulai Import</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -1317,6 +1423,86 @@ function deleteCategory(id, name) {
     })
     .catch(err => {
         showToast('Gagal menghapus kategori: ' + err, false);
+    });
+}
+
+/**
+ * Membuka modal export jadwal
+ */
+function openExportModal() {
+    const modalEl = document.getElementById('exportScheduleModal');
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+/**
+ * Menjalankan proses download file export
+ */
+function executeExportSchedules() {
+    const isZip = document.getElementById('exp_zip').checked;
+    const url = 'api/schedule_action.php?action=export_schedules&with_audio=' + (isZip ? '1' : '0');
+    window.location.href = url;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('exportScheduleModal')).hide();
+    showToast(isZip ? 'Mempersiapkan download file ZIP (dengan audio)...' : 'Mendownload file JSON jadwal...', true);
+}
+
+/**
+ * Membuka modal import jadwal
+ */
+function openImportModal() {
+    document.getElementById('inpImportFile').value = '';
+    document.getElementById('mode_merge').checked = true;
+    const modalEl = document.getElementById('importScheduleModal');
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+/**
+ * Menjalankan upload dan impor jadwal dari file JSON atau ZIP
+ *
+ * @param {Event} e Form submit event
+ */
+function executeImportSchedules(e) {
+    e.preventDefault();
+    const fileInp = document.getElementById('inpImportFile');
+    if (!fileInp || !fileInp.files || fileInp.files.length === 0) {
+        showToast('Pilih file backup .json atau .zip terlebih dahulu', false);
+        return;
+    }
+
+    const importMode = document.getElementById('mode_replace').checked ? 'replace' : 'merge';
+    if (importMode === 'replace') {
+        if (!confirm('PERINGATAN: Mode "Timpa Semua" akan MENGHAPUS SEMUA jadwal lama Anda saat ini dan menggantikannya dengan jadwal dari file ini. Lanjutkan?')) {
+            return;
+        }
+    }
+
+    const formData = new FormData();
+    formData.append('action', 'import_schedules');
+    formData.append('import_file', fileInp.files[0]);
+    formData.append('import_mode', importMode);
+
+    const btn = document.getElementById('btnSubmitImport');
+    const btnText = document.getElementById('btnSubmitImportText');
+    btn.disabled = true;
+    btnText.textContent = 'Sedang memproses import...';
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message, data.success);
+        if (data.success) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('importScheduleModal')).hide();
+            setTimeout(() => location.reload(), 1200);
+        }
+    })
+    .catch(err => {
+        showToast('Terjadi kesalahan saat import: ' + err, false);
+    })
+    .finally(() => {
+        btn.disabled = false;
+        btnText.textContent = 'Mulai Import';
     });
 }
 
