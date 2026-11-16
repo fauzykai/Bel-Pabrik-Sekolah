@@ -49,6 +49,58 @@ if (isset($_GET['delete'])) {
     }
 }
 
+// Proses Rename File Audio
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'rename_audio') {
+    $old_name = basename(trim($_POST['old_name'] ?? ''));
+    $new_name_raw = trim($_POST['new_name'] ?? '');
+
+    $old_path = $audio_dir . '/' . $old_name;
+    $ext = strtolower(pathinfo($old_name, PATHINFO_EXTENSION));
+
+    // Bersihkan nama baru dan pertahankan ekstensi asli
+    $base_new_name = pathinfo($new_name_raw, PATHINFO_FILENAME);
+    $clean_new_base = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $base_new_name);
+    $clean_new_base = trim($clean_new_base, '_');
+    $new_name = $clean_new_base . '.' . $ext;
+    $new_path = $audio_dir . '/' . $new_name;
+
+    if (empty($clean_new_base)) {
+        $upload_msg = "Nama file baru tidak boleh kosong.";
+        $upload_success = false;
+    } elseif (!file_exists($old_path)) {
+        $upload_msg = "File asal tidak ditemukan.";
+        $upload_success = false;
+    } elseif ($new_name !== $old_name && file_exists($new_path)) {
+        $upload_msg = "File dengan nama '{$new_name}' sudah ada.";
+        $upload_success = false;
+    } else {
+        if ($new_name === $old_name || rename($old_path, $new_path)) {
+            // Update referensi di database (schedules dan iot_buttons)
+            try {
+                $db = get_db_connection();
+                // 1. Update tabel schedules
+                $db->prepare("UPDATE schedules SET audio_file = ? WHERE audio_file = ?")->execute([$new_name, $old_name]);
+                $db->prepare("UPDATE schedules SET audio_intro = ? WHERE audio_intro = ?")->execute([$new_name, $old_name]);
+                $db->prepare("UPDATE schedules SET audio_outro = ? WHERE audio_outro = ?")->execute([$new_name, $old_name]);
+
+                // 2. Update tabel iot_buttons
+                $db->prepare("UPDATE iot_buttons SET audio_file = ? WHERE audio_file = ?")->execute([$new_name, $old_name]);
+                $db->prepare("UPDATE iot_buttons SET audio_intro = ? WHERE audio_intro = ?")->execute([$new_name, $old_name]);
+                $db->prepare("UPDATE iot_buttons SET audio_outro = ? WHERE audio_outro = ?")->execute([$new_name, $old_name]);
+
+                $upload_msg = "File audio berhasil di-rename menjadi '{$new_name}'.";
+                $upload_success = true;
+            } catch (Exception $e) {
+                $upload_msg = "File di-rename menjadi '{$new_name}', namun gagal memperbarui database: " . $e->getMessage();
+                $upload_success = true;
+            }
+        } else {
+            $upload_msg = "Gagal mengubah nama file di server.";
+            $upload_success = false;
+        }
+    }
+}
+
 // Pindai file yang ada
 $audio_list = [];
 $scanned = scandir($audio_dir);
@@ -97,37 +149,81 @@ foreach ($scanned as $f) {
 <!-- Daftar File Audio -->
 <div class="card bg-white">
     <div class="list-group list-group-flush">
-        <?php foreach ($audio_list as $a): ?>
-            <div class="list-group-item p-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-file-earmark-music-fill text-primary fs-4"></i>
-                        <div>
-                            <span class="fw-semibold d-block text-dark text-break"><?= htmlspecialchars($a['name']) ?></span>
-                            <span class="text-secondary small"><?= $a['size'] ?> • <?= $a['mtime'] ?></span>
+        <?php if (empty($audio_list)): ?>
+            <div class="p-4 text-center text-muted">
+                <i class="bi bi-music-note-beamed fs-1 d-block mb-2"></i>
+                Belum ada file audio yang tersimpan.
+            </div>
+        <?php else: ?>
+            <?php foreach ($audio_list as $a): ?>
+                <div class="list-group-item p-3">
+                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-file-earmark-music-fill text-primary fs-4"></i>
+                            <div>
+                                <span class="fw-semibold d-block text-dark text-break"><?= htmlspecialchars($a['name']) ?></span>
+                                <span class="text-secondary small"><?= $a['size'] ?> • <?= $a['mtime'] ?></span>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="playBrowserAudio('<?= htmlspecialchars($a['url']) ?>', this)" title="Dengar di HP/Browser">
+                                <i class="bi bi-play-circle me-1"></i> <span>Play</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerManualBell('<?= htmlspecialchars($a['name']) ?>', 'Tes Audio: <?= htmlspecialchars($a['name']) ?>')" title="Tes di Speaker STB">
+                                <i class="bi bi-speaker me-1"></i> <span class="d-none d-sm-inline">Tes STB</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-dark" onclick="openRenameModal('<?= htmlspecialchars($a['name']) ?>')" title="Rename File">
+                                <i class="bi bi-pencil me-1"></i> <span class="d-none d-sm-inline">Rename</span>
+                            </button>
+                            <a href="audio.php?delete=<?= urlencode($a['name']) ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus file <?= htmlspecialchars($a['name']) ?>?')" title="Hapus">
+                                <i class="bi bi-trash"></i>
+                            </a>
                         </div>
                     </div>
-                    <div class="d-flex gap-1">
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerManualBell('<?= htmlspecialchars($a['name']) ?>', 'Tes Audio: <?= htmlspecialchars($a['name']) ?>')" title="Tes di Speaker STB">
-                            <i class="bi bi-speaker me-1"></i> <span class="d-none d-sm-inline">Tes Speaker</span>
-                        </button>
-                        <a href="audio.php?delete=<?= urlencode($a['name']) ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus file <?= htmlspecialchars($a['name']) ?>?')" title="Hapus">
-                            <i class="bi bi-trash"></i>
-                        </a>
-                    </div>
                 </div>
-
-                <!-- Preview Audio di HP / Browser -->
-                <div class="pt-2 border-top">
-                    <audio controls preload="none" class="w-100" style="height: 36px;">
-                        <source src="<?= $a['url'] ?>" type="audio/mpeg">
-                        Browser Anda tidak mendukung preview audio.
-                    </audio>
-                </div>
-            </div>
-        <?php endforeach; ?>
+            <?php endforeach; ?>
+        <?php endif; ?>
     </div>
 </div>
+
+<!-- Modal Rename File Audio -->
+<div class="modal fade" id="renameModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-pencil me-1"></i> Ubah Nama File Audio</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <input type="hidden" name="action" value="rename_audio">
+                <input type="hidden" name="old_name" id="inpRenameOldName" value="">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Nama File Asal:</label>
+                        <div class="font-monospace small bg-light p-2 border rounded text-dark" id="txtRenameOldName">-</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Nama Baru:</label>
+                        <div class="input-group">
+                            <input type="text" name="new_name" id="inpRenameNewName" class="form-control" required placeholder="Contoh: bel_masuk_kantor">
+                            <span class="input-group-text font-monospace text-muted" id="txtRenameExt">.mp3</span>
+                        </div>
+                        <div class="form-text small">
+                            *Jadwal bel & tombol IoT yang menggunakan file ini akan otomatis diperbarui.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Nama Baru</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Audio Player Tersembunyi untuk Browser Preview -->
+<audio id="browserAudioPlayer" class="d-none"></audio>
 
 <!-- Modal Upload File Audio -->
 <div class="modal fade" id="uploadModal" tabindex="-1" aria-hidden="true">
@@ -188,6 +284,69 @@ foreach ($scanned as $f) {
 </div>
 
 <script>
+/**
+ * Buka modal rename audio
+ */
+function openRenameModal(filename) {
+    document.getElementById('inpRenameOldName').value = filename;
+    document.getElementById('txtRenameOldName').textContent = filename;
+
+    // Pisahkan nama dasar dan ekstensi
+    const lastDot = filename.lastIndexOf('.');
+    const baseName = lastDot !== -1 ? filename.substring(0, lastDot) : filename;
+    const ext = lastDot !== -1 ? filename.substring(lastDot) : '';
+
+    document.getElementById('inpRenameNewName').value = baseName;
+    document.getElementById('txtRenameExt').textContent = ext;
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('renameModal')).show();
+}
+
+let currentPlayingBtn = null;
+
+/**
+ * Memutar / menghentikan preview audio langsung di browser
+ */
+function playBrowserAudio(url, btn) {
+    const player = document.getElementById('browserAudioPlayer');
+
+    if (currentPlayingBtn === btn && !player.paused) {
+        player.pause();
+        player.currentTime = 0;
+        resetPlayBtn(btn);
+        currentPlayingBtn = null;
+        return;
+    }
+
+    if (currentPlayingBtn && currentPlayingBtn !== btn) {
+        resetPlayBtn(currentPlayingBtn);
+    }
+
+    player.src = url;
+    player.play().then(() => {
+        currentPlayingBtn = btn;
+        btn.classList.remove('btn-outline-secondary');
+        btn.classList.add('btn-secondary');
+        btn.innerHTML = '<i class="bi bi-stop-circle me-1"></i> <span>Stop</span>';
+    }).catch(err => {
+        showToast('Tidak dapat memutar audio: ' + err, false);
+        resetPlayBtn(btn);
+        currentPlayingBtn = null;
+    });
+
+    player.onended = () => {
+        resetPlayBtn(btn);
+        currentPlayingBtn = null;
+    };
+}
+
+function resetPlayBtn(btn) {
+    if (!btn) return;
+    btn.classList.remove('btn-secondary');
+    btn.classList.add('btn-outline-secondary');
+    btn.innerHTML = '<i class="bi bi-play-circle me-1"></i> <span>Play</span>';
+}
+
 /**
  * Membuat audio TTS dari halaman kelola audio
  */

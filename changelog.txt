@@ -1,3 +1,11 @@
+[2026-11-17] Pembaruan Halaman Kelola Audio: Fitur Rename File & Hapus Seeker Player
+- Mengganti elemen player seeker native (`<audio controls>`) yang memakan tempat dengan tombol ringkas `Play` / `Stop`.
+- Menambahkan fitur Rename File Audio:
+  * Modal input nama baru dengan deteksi ekstensi file otomatis (.mp3, .wav, .ogg).
+  * Validasi sanitasi karakter nama file agar aman di sistem Linux/Windows.
+  * Pembaruan otomatis nama file pada tabel referensi database (`schedules` untuk audio_file, audio_intro, audio_outro serta `iot_buttons`).
+- Tampilan kartu list audio menjadi lebih bersih, rapi, dan responsif di smartphone.
+
 [2026-11-13] Fitur Kategori Alarm Dinamis (Tambah, Edit, Hapus Kategori)
 - Penambahan tabel SQLite `categories`:
   * Kolom: `id`, `slug` (unik), `name`, `is_system` (penanda kategori bawaan: Reguler, Ujian, Shift 1, Shift 2).
