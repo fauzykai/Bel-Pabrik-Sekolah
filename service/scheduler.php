@@ -23,8 +23,23 @@ echo "====================================================\n";
 echo "Worker dimulai pada: " . date('Y-m-d H:i:s') . "\n";
 
 $heartbeat_file = __DIR__ . '/../database/worker_alive.txt';
+$stop_flag_file = __DIR__ . '/../database/stop_audio.flag';
 $last_checked_minute = '';
 $last_checked_date = '';
+
+/**
+ * Mengecek apakah ada instruksi darurat stop audio
+ *
+ * @return bool True jika ada permintaan stop audio
+ */
+function is_stop_requested() {
+    global $stop_flag_file;
+    if (file_exists($stop_flag_file)) {
+        @unlink($stop_flag_file);
+        return true;
+    }
+    return false;
+}
 
 /**
  * Memutar file audio menggunakan pemutar CLI Linux (mpg123 / aplay / mpv)
@@ -33,6 +48,11 @@ $last_checked_date = '';
  * @return bool Berhasil atau gagal
  */
 function play_audio_file($filename) {
+    if (is_stop_requested()) {
+        echo "[STOPPED] Pemutaran dibatalkan karena permintaan stop audio.\n";
+        return false;
+    }
+
     $real_filename = resolve_audio_file($filename);
     $audio_path = realpath(__DIR__ . '/../uploads/audio/' . $real_filename);
     if (!$audio_path || !file_exists($audio_path)) {
@@ -82,19 +102,30 @@ function process_manual_queue($db) {
 
             // Dukung pemutaran berantai jika dipisah karakter '|'
             $files = explode('|', $file_raw);
+            $aborted = false;
             foreach ($files as $file) {
+                if (is_stop_requested()) {
+                    $aborted = true;
+                    break;
+                }
                 $file = trim($file);
                 if (!empty($file)) {
-                    play_audio_file($file);
+                    if (!play_audio_file($file)) {
+                        $aborted = true;
+                        break;
+                    }
                     usleep(300000); // Jeda 300ms antar nada
                 }
             }
 
-            // Update status menjadi 'done'
-            $db->prepare("UPDATE play_queue SET status = 'done' WHERE id = ?")->execute([$id]);
+            // Update status menjadi 'done' atau 'cancelled'
+            $final_status = $aborted ? 'cancelled' : 'done';
+            $db->prepare("UPDATE play_queue SET status = ? WHERE id = ?")->execute([$final_status, $id]);
 
-            // Simpan ke riwayat log
-            log_bell_play(null, $label, $file_raw, $trigger);
+            // Simpan ke riwayat log jika tidak dibatalkan total
+            if (!$aborted) {
+                log_bell_play(null, $label, $file_raw, $trigger);
+            }
         }
     } catch (Exception $e) {
         echo "[EXC] Queue error: " . $e->getMessage() . "\n";
@@ -159,26 +190,40 @@ function process_scheduled_bells($db, $current_time, $current_day) {
                 echo "[JADWAL] Menjalankan bel: {$sch['name']} ({$sch['time']})\n";
 
                 // 1. Putar Audio Intro (jika ada)
+                $aborted = false;
                 if (!empty($sch['audio_intro'])) {
-                    echo "[INTRO] ";
-                    play_audio_file($sch['audio_intro']);
-                    usleep(300000);
+                    if (is_stop_requested()) { $aborted = true; }
+                    else {
+                        echo "[INTRO] ";
+                        if (!play_audio_file($sch['audio_intro'])) { $aborted = true; }
+                        else { usleep(300000); }
+                    }
                 }
 
                 // 2. Putar Audio Utama
-                if (!empty($sch['audio_file'])) {
-                    echo "[UTAMA] ";
-                    play_audio_file($sch['audio_file']);
-                    usleep(300000);
+                if (!$aborted && !empty($sch['audio_file'])) {
+                    if (is_stop_requested()) { $aborted = true; }
+                    else {
+                        echo "[UTAMA] ";
+                        if (!play_audio_file($sch['audio_file'])) { $aborted = true; }
+                        else { usleep(300000); }
+                    }
                 }
 
                 // 3. Putar Audio Outro (jika ada)
-                if (!empty($sch['audio_outro'])) {
-                    echo "[OUTRO] ";
-                    play_audio_file($sch['audio_outro']);
+                if (!$aborted && !empty($sch['audio_outro'])) {
+                    if (is_stop_requested()) { $aborted = true; }
+                    else {
+                        echo "[OUTRO] ";
+                        if (!play_audio_file($sch['audio_outro'])) { $aborted = true; }
+                    }
                 }
 
-                log_bell_play($sch['id'], $sch['name'], $sch['audio_file'], 'schedule');
+                if (!$aborted) {
+                    log_bell_play($sch['id'], $sch['name'], $sch['audio_file'], 'schedule');
+                } else {
+                    echo "[STOPPED] Rangkaian bel {$sch['name']} dihentikan paksa.\n";
+                }
             }
         }
     } catch (Exception $e) {

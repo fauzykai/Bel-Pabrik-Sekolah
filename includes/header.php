@@ -132,8 +132,14 @@ $silent_info = get_silent_mode_status();
             <span class="badge bg-secondary text-uppercase fw-normal ms-1" style="font-size: 0.65rem;">Auto Bell</span>
         </a>
 
-        <!-- Status Badges -->
+        <!-- Status Badges & Quick Action -->
         <div class="d-flex align-items-center gap-2 ms-auto">
+            <!-- Tombol Darurat Stop Audio Now -->
+            <button type="button" class="btn btn-sm btn-danger py-0 px-2 d-flex align-items-center gap-1 shadow-sm fw-semibold" style="font-size: 0.75rem;" onclick="stopAudioNow()" title="Hentikan Seketika Semua Audio Bel yang Sedang Berbunyi">
+                <i class="bi bi-stop-circle-fill"></i>
+                <span>Stop Audio</span>
+            </button>
+
             <!-- Silent Mode Badge / Indicator -->
             <button type="button" class="btn btn-sm py-0 px-2 d-flex align-items-center gap-1 <?= $silent_info['is_silent'] ? 'btn-danger' : 'btn-outline-light' ?>" style="font-size: 0.75rem;" data-bs-toggle="modal" data-bs-target="#silentModal" title="Mode Hening / Silent Bel">
                 <i class="bi <?= $silent_info['is_silent'] ? 'bi-bell-slash-fill' : 'bi-bell' ?>"></i>

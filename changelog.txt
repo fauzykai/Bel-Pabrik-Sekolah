@@ -1,3 +1,17 @@
+[2026-11-17] Fitur Emergency 'Stop Audio Now' & Direct URL Endpoint /alarm/stop
+- Endpoint Direct `/alarm/stop` (`alarm/stop.php` & `.htaccess`):
+  * Pengguna atau perangkat eksternal dapat memanggil URL `http://<ip-stb>/alarm/stop` untuk menghentikan seketika pemutaran audio bel.
+  * Mendukung format JSON (untuk request AJAX/API) dan tampilan konfirmasi HTML (jika dibuka langsung via web browser).
+- Tombol 'Stop Audio Now' di Antarmuka Pengguna:
+  * Header Bar (`includes/header.php`): Tombol darurat merah `Stop Audio` yang selalu melayang di bar atas pada semua halaman.
+  * Dashboard Remote HP (`index.php`): Tombol besar `STOP AUDIO NOW (Hentikan Suara Seketika)` tepat di atas grid remote bel manual.
+  * Fungsi JavaScript global `stopAudioNow()` di `includes/footer.php` yang menghentikan preview browser lokal sekaligus mengirim sinyal stop ke hardware STB.
+- Mesin Penghenti Audio Sistem (`includes/system.php` & `service/scheduler.php`):
+  * Fungsi `stop_all_audio_playback()` membatalkan antrian bel berstatus pending/playing di database SQLite (`play_queue`).
+  * Menghentikan paksa proses CLI pemutar audio Linux (`killall -9 mpg123 mpv aplay paplay ffplay`).
+  * Scheduler daemon langsung mendeteksi flag stop darurat dan memutus urutan rangkaian audio yang sedang berjalan.
+  * Penambahan izin `/usr/bin/killall` pada sudoers setup Linux (`setup.sh`).
+
 [2026-11-17] Pembaruan Input Jadwal: Format Jam 24 Jam & Fitur Upload Audio Langsung di Modal Jadwal
 - Format Jam 24 Jam Pasti (`schedules.php`):
   * Mengganti input `<input type="time">` yang terpengaruh format 12 jam AM/PM pada browser/OS dengan selector terpisah 24 jam (Jam: 00-23 dan Menit: 00-59).

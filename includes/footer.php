@@ -344,6 +344,35 @@ function sendSilentRequest(modeType, value) {
 }
 
 /**
+ * Hentikan seketika semua audio bel yang sedang berbunyi (Stop Audio Now)
+ */
+function stopAudioNow() {
+    // 1. Matikan juga audio preview yang mungkin sedang diputar di browser HP/laptop
+    const browserPlayer = document.getElementById('browserAudioPreview');
+    if (browserPlayer) {
+        browserPlayer.pause();
+        browserPlayer.currentTime = 0;
+    }
+
+    // 2. Kirim sinyal stop ke endpoint backend STB
+    fetch('api/system_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ action: 'stop_audio' })
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message || 'Audio berhasil dihentikan!', data.success);
+    })
+    .catch(err => {
+        // Fallback langsung ke URL direct /alarm/stop
+        fetch('alarm/stop.php')
+            .then(() => showToast('Audio bel dihentikan!', true))
+            .catch(() => showToast('Gagal menghentikan audio: ' + err, false));
+    });
+}
+
+/**
  * Nonaktifkan silent mode (kembali normal)
  */
 function deactivateSilentMode() {

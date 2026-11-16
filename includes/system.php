@@ -586,3 +586,41 @@ function get_audio_category_options() {
         ];
     }
 }
+
+/**
+ * Menghentikan seketika semua audio yang sedang diputar di sistem hardware STB / Windows
+ * dan membatalkan antrian bel yang berstatus pending/playing.
+ *
+ * @return array ['success' => bool, 'message' => string]
+ */
+function stop_all_audio_playback() {
+    try {
+        // 1. Bersihkan / batalkan antrian yang sedang berjalan atau menunggu di database
+        $db = get_db_connection();
+        $db->exec("UPDATE play_queue SET status = 'cancelled' WHERE status IN ('pending', 'playing')");
+
+        // 2. Buat flag sinyal stop sementara untuk scheduler
+        $stop_flag = __DIR__ . '/../database/stop_audio.flag';
+        @file_put_contents($stop_flag, (string)time());
+
+        if (is_linux_os()) {
+            // Hentikan proses pemutar audio Linux CLI
+            $cmd = "sudo killall -9 mpg123 mpv aplay paplay ffplay 2>/dev/null; killall -9 mpg123 mpv aplay paplay ffplay 2>/dev/null";
+            @shell_exec($cmd);
+        } else {
+            // Windows: hentikan powershell player / mpv / wmplayer jika ada
+            @shell_exec("powershell -NoProfile -Command \"Get-Process -Name powershell | Where-Object { \$_.CommandLine -like '*Media.SoundPlayer*' } | Stop-Process -Force\" 2>NUL");
+            @shell_exec("taskkill /F /IM mpv.exe 2>NUL");
+        }
+
+        return [
+            'success' => true,
+            'message' => 'Audio berhasil dihentikan seketika (Stop Audio Now).'
+        ];
+    } catch (Exception $e) {
+        return [
+            'success' => false,
+            'message' => 'Gagal menghentikan audio: ' . $e->getMessage()
+        ];
+    }
+}

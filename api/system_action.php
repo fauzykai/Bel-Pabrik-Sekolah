@@ -195,6 +195,12 @@ try {
             json_response(true, 'Mode Hening dimatikan. Bel otomatis aktif normal kembali.');
             break;
 
+        case 'stop_audio':
+            // Menghentikan seketika semua audio bel yang sedang berbunyi
+            $res = stop_all_audio_playback();
+            json_response($res['success'], $res['message']);
+            break;
+
         case 'reboot_stb':
             // Restart STB Linux dari remote HP
             if (is_linux_os()) {

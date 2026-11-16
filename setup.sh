@@ -46,7 +46,7 @@ chmod -R 775 "${APP_DIR}/uploads"
 echo "[5/7] Mengonfigurasi sudoers untuk kontrol hardware via Web..."
 cat << 'EOF' > /etc/sudoers.d/bell-web
 # Izin eksekusi hardware terbatas untuk sistem Bel STB
-www-data ALL=(ALL) NOPASSWD: /usr/bin/nmcli, /usr/bin/date, /usr/bin/timedatectl, /usr/bin/hwclock, /usr/bin/amixer, /sbin/reboot, /bin/systemctl
+www-data ALL=(ALL) NOPASSWD: /usr/bin/nmcli, /usr/bin/date, /usr/bin/timedatectl, /usr/bin/hwclock, /usr/bin/amixer, /sbin/reboot, /bin/systemctl, /usr/bin/killall
 EOF
 chmod 0440 /etc/sudoers.d/bell-web
 

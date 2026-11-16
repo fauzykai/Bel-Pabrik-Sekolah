@@ -148,6 +148,13 @@ if (is_dir($audio_dir)) {
     </div>
     <div class="card-body p-3">
         <div class="row g-2">
+            <!-- Tombol Darurat Stop Audio Now di Remote HP -->
+            <div class="col-12">
+                <button type="button" class="btn btn-danger w-100 py-2 d-flex align-items-center justify-content-center gap-2 fw-bold shadow-sm" onclick="stopAudioNow()">
+                    <i class="bi bi-stop-circle-fill fs-5"></i>
+                    <span>STOP AUDIO NOW (Hentikan Suara Seketika)</span>
+                </button>
+            </div>
             <div class="col-6 col-sm-3">
                 <button type="button" class="btn btn-success w-100 btn-quick-bell" onclick="triggerManualBell('bel-masuk.wav', 'Bel Masuk')">
                     <i class="bi bi-box-arrow-in-right"></i>
