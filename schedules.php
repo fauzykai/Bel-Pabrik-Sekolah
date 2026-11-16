@@ -222,9 +222,22 @@ $days_map = [
                     <!-- BLOK INPUT JAM STATIS -->
                     <div class="row g-2 mb-3" id="blockStaticTime">
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">Jam Berbunyi</label>
-                            <input type="time" class="form-control font-monospace" name="time" id="schTime">
-                            <span class="text-muted" style="font-size: 0.7rem;">Format 24 jam</span>
+                            <label class="form-label small fw-semibold">Jam Berbunyi (Format 24 Jam)</label>
+                            <input type="hidden" name="time" id="schTime">
+                            <div class="input-group">
+                                <select class="form-select font-monospace text-center fw-bold px-1" id="schHour" onchange="syncStaticTime()">
+                                    <?php for ($h = 0; $h < 24; $h++): $hh = sprintf('%02d', $h); ?>
+                                        <option value="<?= $hh ?>"><?= $hh ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                                <span class="input-group-text fw-bold px-2">:</span>
+                                <select class="form-select font-monospace text-center fw-bold px-1" id="schMinute" onchange="syncStaticTime()">
+                                    <?php for ($m = 0; $m < 60; $m++): $mm = sprintf('%02d', $m); ?>
+                                        <option value="<?= $mm ?>"><?= $mm ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <span class="text-muted" style="font-size: 0.7rem;">Pilih jam (00-23) & menit (00-59)</span>
                         </div>
                         <div class="col-6">
                             <label class="form-label small fw-semibold">Kategori</label>
@@ -336,7 +349,7 @@ $days_map = [
                                 <label class="form-label small fw-semibold mb-0 text-primary">
                                     2. Audio Utama <span class="badge bg-primary text-uppercase">Wajib</span>
                                 </label>
-                                <!-- Switcher Mode Audio Utama: Pilih File vs TTS Suara Robot/Ucapan -->
+                                <!-- Switcher Mode Audio Utama: Pilih File vs Ketik Teks (TTS) vs Upload -->
                                 <div class="btn-group btn-group-sm" role="group">
                                     <input type="radio" class="btn-check" name="audio_source_type" id="src_file" value="file" checked onchange="toggleAudioSource('file')">
                                     <label class="btn btn-outline-secondary py-0 px-2" style="font-size: 0.75rem;" for="src_file">
@@ -346,6 +359,11 @@ $days_map = [
                                     <input type="radio" class="btn-check" name="audio_source_type" id="src_tts" value="tts" onchange="toggleAudioSource('tts')">
                                     <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.75rem;" for="src_tts">
                                         <i class="bi bi-megaphone me-1"></i>Ketik Teks (TTS)
+                                    </label>
+
+                                    <input type="radio" class="btn-check" name="audio_source_type" id="src_upload" value="upload" onchange="toggleAudioSource('upload')">
+                                    <label class="btn btn-outline-success py-0 px-2" style="font-size: 0.75rem;" for="src_upload">
+                                        <i class="bi bi-upload me-1"></i>Upload
                                     </label>
                                 </div>
                             </div>
@@ -421,6 +439,20 @@ $days_map = [
                                             <i class="bi bi-play-fill"></i> Dengar Ulang
                                         </button>
                                     </div>
+                                </div>
+                            <!-- Pilihan 3: Upload File Audio Langsung -->
+                            <div id="blockAudioUpload" class="d-none border rounded p-2 bg-white mt-2">
+                                <div class="mb-2">
+                                    <label class="form-label small fw-semibold mb-1">Pilih File Audio dari Komputer / HP:</label>
+                                    <input type="file" class="form-control form-control-sm" id="inpUploadAudioMain" accept=".mp3,.wav,.ogg">
+                                    <span class="text-muted d-block mt-1" style="font-size: 0.7rem;">
+                                        *Format yang didukung: <strong>.mp3, .wav, .ogg</strong>. File otomatis tersimpan ke daftar audio dan terpilih sebagai audio utama.
+                                    </span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <button type="button" class="btn btn-sm btn-success w-100" id="btnDoUploadAudio" onclick="uploadMainAudioFile()">
+                                        <i class="bi bi-cloud-arrow-up me-1"></i> <span id="btnDoUploadText">Upload & Gunakan Sebagai Audio Utama</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -536,25 +568,123 @@ $days_map = [
 const TODAY_PRAYERS = <?= json_encode($today_prayers) ?>;
 
 /**
- * Mengganti tampilan antara pilihan file audio vs pembuat TTS
+ * Sinkronisasi jam dan menit dropdown ke hidden input schTime (format HH:MM)
+ */
+function syncStaticTime() {
+    const h = document.getElementById('schHour').value || '07';
+    const m = document.getElementById('schMinute').value || '00';
+    document.getElementById('schTime').value = `${h}:${m}`;
+}
+
+/**
+ * Mengatur nilai jam dan menit pada dropdown 24 jam berdasarkan string "HH:MM"
  *
- * @param {string} mode 'file' atau 'tts'
+ * @param {string} timeStr String format "HH:MM"
+ */
+function setStaticTimeValue(timeStr) {
+    let h = '07';
+    let m = '00';
+    if (timeStr && timeStr.includes(':')) {
+        const parts = timeStr.split(':');
+        h = parts[0].padStart(2, '0');
+        m = (parts[1] || '00').padStart(2, '0');
+    }
+    const selH = document.getElementById('schHour');
+    const selM = document.getElementById('schMinute');
+    if (selH) selH.value = h;
+    if (selM) selM.value = m;
+    syncStaticTime();
+}
+
+/**
+ * Mengganti tampilan antara pilihan file audio vs pembuat TTS vs upload file
+ *
+ * @param {string} mode 'file', 'tts', atau 'upload'
  */
 function toggleAudioSource(mode) {
-    const isTTS = mode === 'tts';
-    document.getElementById('src_file').checked = !isTTS;
-    document.getElementById('src_tts').checked = isTTS;
+    document.getElementById('src_file').checked = (mode === 'file');
+    document.getElementById('src_tts').checked = (mode === 'tts');
+    document.getElementById('src_upload').checked = (mode === 'upload');
 
     const blockFile = document.getElementById('blockAudioFileSelect');
     const blockTTS = document.getElementById('blockAudioTTS');
+    const blockUpload = document.getElementById('blockAudioUpload');
 
-    if (isTTS) {
+    if (mode === 'tts') {
         blockFile.classList.add('d-none');
         blockTTS.classList.remove('d-none');
+        blockUpload.classList.add('d-none');
+    } else if (mode === 'upload') {
+        blockFile.classList.add('d-none');
+        blockTTS.classList.add('d-none');
+        blockUpload.classList.remove('d-none');
     } else {
         blockFile.classList.remove('d-none');
         blockTTS.classList.add('d-none');
+        blockUpload.classList.add('d-none');
     }
+}
+
+/**
+ * Mengunggah file audio langsung dari modal jadwal
+ */
+function uploadMainAudioFile() {
+    const fileInp = document.getElementById('inpUploadAudioMain');
+    if (!fileInp || !fileInp.files || fileInp.files.length === 0) {
+        showToast('Pilih file audio (.mp3, .wav, .ogg) terlebih dahulu', false);
+        return;
+    }
+
+    const file = fileInp.files[0];
+    const formData = new FormData();
+    formData.append('action', 'upload_audio_file');
+    formData.append('audio_file', file);
+
+    const btn = document.getElementById('btnDoUploadAudio');
+    const btnText = document.getElementById('btnDoUploadText');
+    btn.disabled = true;
+    btnText.textContent = 'Sedang mengunggah...';
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success && data.filename) {
+            // Masukkan file baru ke select Audio Utama
+            const schAudio = document.getElementById('schAudio');
+            let optionExists = false;
+            for (let i = 0; i < schAudio.options.length; i++) {
+                if (schAudio.options[i].value === data.filename) {
+                    schAudio.selectedIndex = i;
+                    optionExists = true;
+                    break;
+                }
+            }
+            if (!optionExists) {
+                const opt = new Option(data.filename, data.filename, true, true);
+                schAudio.add(opt, 0);
+                schAudio.selectedIndex = 0;
+            }
+
+            // Kembalikan mode ke 'file' dan reset file input
+            toggleAudioSource('file');
+            fileInp.value = '';
+
+            previewSelectedAudio('schAudio');
+            showToast('File audio berhasil diunggah & dipilih: ' + data.filename, true);
+        } else {
+            showToast(data.message || 'Gagal mengunggah file audio', false);
+        }
+    })
+    .catch(err => {
+        showToast('Terjadi kesalahan saat upload: ' + err, false);
+    })
+    .finally(() => {
+        btn.disabled = false;
+        btnText.textContent = 'Upload & Gunakan Sebagai Audio Utama';
+    });
 }
 
 /**
@@ -796,6 +926,7 @@ function openScheduleModal() {
     document.getElementById('schAudioOutro').value = '';
 
     // Default tipe waktu statis & mode audio file
+    setStaticTimeValue('07:00');
     toggleTimeType('static');
     toggleAudioSource('file');
     document.getElementById('ttsText').value = '';
@@ -838,6 +969,7 @@ function openEditScheduleModal(btn) {
         document.getElementById('schId').value = s.id;
         document.getElementById('schName').value = s.name;
         document.getElementById('schTime').value = s.time;
+        setStaticTimeValue(s.time);
         document.getElementById('schCategory').value = s.category;
         document.getElementById('schCategoryPrayer').value = s.category;
         document.getElementById('schAudioIntro').value = s.audio_intro || '';

@@ -1,3 +1,12 @@
+[2026-11-17] Pembaruan Input Jadwal: Format Jam 24 Jam & Fitur Upload Audio Langsung di Modal Jadwal
+- Format Jam 24 Jam Pasti (`schedules.php`):
+  * Mengganti input `<input type="time">` yang terpengaruh format 12 jam AM/PM pada browser/OS dengan selector terpisah 24 jam (Jam: 00-23 dan Menit: 00-59).
+  * Menjamin input waktu selalu tepat dalam format 24 jam (HH:MM) tanpa kebingungan AM/PM.
+- Opsi Upload Audio Langsung di Modal Jadwal (`schedules.php` & `api/schedule_action.php`):
+  * Menambahkan tombol tab/radio `Upload` di samping `Pilih File / Variabel` dan `Ketik Teks (TTS)` pada bagian Audio Utama.
+  * Dilengkapi tombol "Upload & Gunakan Sebagai Audio Utama" yang mengunggah file via AJAX langsung ke server.
+  * File yang baru diunggah langsung otomatis masuk ke pilihan dropdown Audio Utama, terpilih, dan dapat dites dengar secara instan tanpa perlu berpindah ke halaman audio.
+
 [2026-11-17] Pembaruan UI Audio & Jadwal: Kelola Kategori Audio, Default VAR:NOTIF, & Text Biasa Rangkaian Bel
 - Penambahan tombol dan modal "Kelola Kategori" di halaman audio (`audio.php`):
   * Pengguna dapat menambah, mengedit, dan menghapus pilihan kategori audio kustom secara dinamis.

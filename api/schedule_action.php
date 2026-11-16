@@ -166,6 +166,41 @@ try {
             }
             break;
 
+        case 'upload_audio_file':
+            // Upload file audio langsung dari modal jadwal (AJAX)
+            if (!isset($_FILES['audio_file'])) {
+                schedule_json_response(false, 'Tidak ada file audio yang diunggah');
+            }
+
+            $file = $_FILES['audio_file'];
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                schedule_json_response(false, 'Gagal mengunggah file (Kode error: ' . $file['error'] . ')');
+            }
+
+            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            if (!in_array($ext, ['mp3', 'wav', 'ogg'])) {
+                schedule_json_response(false, 'Format tidak didukung. Harap gunakan file .mp3, .wav, atau .ogg');
+            }
+
+            $audio_dir = __DIR__ . '/../uploads/audio';
+            if (!is_dir($audio_dir)) {
+                mkdir($audio_dir, 0777, true);
+            }
+
+            $clean_name = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $file['name']);
+            $target = $audio_dir . '/' . $clean_name;
+
+            if (move_uploaded_file($file['tmp_name'], $target)) {
+                // Simpan kategori audio default 'utama' jika belum ada
+                set_audio_category($clean_name, 'utama');
+                schedule_json_response(true, "File audio '{$clean_name}' berhasil diunggah!", [
+                    'filename' => $clean_name
+                ]);
+            } else {
+                schedule_json_response(false, 'Gagal menyimpan file audio ke server');
+            }
+            break;
+
         case 'delete':
             // Menghapus jadwal
             $id = (int)($_POST['id'] ?? 0);
