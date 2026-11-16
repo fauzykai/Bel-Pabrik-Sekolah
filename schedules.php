@@ -115,38 +115,38 @@ $days_map = [
                         </div>
                     </div>
 
-                    <!-- Rangkaian Audio (Intro -> Utama -> Outro) -->
+                    <!-- Rangkaian Audio (Teks Biasa) -->
                     <div class="bg-light p-2 rounded mb-2 small text-secondary">
                         <div class="d-flex flex-wrap align-items-center gap-1 font-monospace" style="font-size: 0.75rem;">
-                            <span class="badge bg-secondary">Rangkaian Audio:</span>
+                            <i class="bi bi-music-note-beamed text-muted me-1"></i>
                             <?php if (!empty($s['audio_intro'])): 
                                 $real_intro = resolve_audio_file($s['audio_intro']);
                                 $is_var_intro = ($real_intro !== $s['audio_intro']);
                             ?>
-                                <span class="badge bg-info text-dark" title="<?= $is_var_intro ? 'Variabel memutar file: ' . htmlspecialchars($real_intro) : 'Audio Pembuka' ?>">
-                                    <i class="bi bi-play-circle me-1"></i>Intro: <?= htmlspecialchars($s['audio_intro']) ?>
+                                <span class="text-dark" title="<?= $is_var_intro ? 'Variabel memutar file: ' . htmlspecialchars($real_intro) : 'Audio Pembuka' ?>">
+                                    <?= htmlspecialchars($s['audio_intro']) ?>
                                     <?= $is_var_intro ? '<span class="text-muted fw-normal">(' . htmlspecialchars($real_intro) . ')</span>' : '' ?>
                                 </span>
-                                <i class="bi bi-arrow-right text-muted"></i>
+                                <i class="bi bi-arrow-right text-muted mx-1"></i>
                             <?php endif; ?>
 
                             <?php 
                                 $real_main = resolve_audio_file($s['audio_file']);
                                 $is_var_main = ($real_main !== $s['audio_file']);
                             ?>
-                            <span class="badge bg-primary" title="<?= $is_var_main ? 'Variabel memutar file: ' . htmlspecialchars($real_main) : 'Audio Utama' ?>">
-                                <i class="bi bi-bell-fill me-1"></i>Utama: <?= htmlspecialchars($s['audio_file']) ?>
-                                <?= $is_var_main ? '<span class="text-light opacity-75 fw-normal">(' . htmlspecialchars($real_main) . ')</span>' : '' ?>
+                            <span class="text-primary fw-semibold" title="<?= $is_var_main ? 'Variabel memutar file: ' . htmlspecialchars($real_main) : 'Audio Utama' ?>">
+                                <?= htmlspecialchars($s['audio_file']) ?>
+                                <?= $is_var_main ? '<span class="text-secondary fw-normal">(' . htmlspecialchars($real_main) . ')</span>' : '' ?>
                             </span>
 
                             <?php if (!empty($s['audio_outro'])): 
                                 $real_outro = resolve_audio_file($s['audio_outro']);
                                 $is_var_outro = ($real_outro !== $s['audio_outro']);
                             ?>
-                                <i class="bi bi-arrow-right text-muted"></i>
-                                <span class="badge bg-dark" title="<?= $is_var_outro ? 'Variabel memutar file: ' . htmlspecialchars($real_outro) : 'Audio Penutup' ?>">
-                                    <i class="bi bi-stop-circle me-1"></i>Outro: <?= htmlspecialchars($s['audio_outro']) ?>
-                                    <?= $is_var_outro ? '<span class="text-secondary fw-normal">(' . htmlspecialchars($real_outro) . ')</span>' : '' ?>
+                                <i class="bi bi-arrow-right text-muted mx-1"></i>
+                                <span class="text-dark" title="<?= $is_var_outro ? 'Variabel memutar file: ' . htmlspecialchars($real_outro) : 'Audio Penutup' ?>">
+                                    <?= htmlspecialchars($s['audio_outro']) ?>
+                                    <?= $is_var_outro ? '<span class="text-muted fw-normal">(' . htmlspecialchars($real_outro) . ')</span>' : '' ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -356,8 +356,18 @@ $days_map = [
                                     <select class="form-select border-primary" name="audio_file" id="schAudio" required>
                                         <?php if (!empty($audio_variables)): ?>
                                             <optgroup label="⭐ Variabel Audio Dinamis">
+                                                <?php 
+                                                    // Prioritaskan VAR:NOTIF di posisi paling atas
+                                                    usort($audio_variables, function($a, $b) {
+                                                        if (strtoupper($a['var_name']) === 'NOTIF') return -1;
+                                                        if (strtoupper($b['var_name']) === 'NOTIF') return 1;
+                                                        return strcmp($a['var_name'], $b['var_name']);
+                                                    });
+                                                ?>
                                                 <?php foreach ($audio_variables as $v): ?>
-                                                    <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)</option>
+                                                    <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>" <?= strtoupper($v['var_name']) === 'NOTIF' ? 'selected' : '' ?>>
+                                                        VAR:<?= htmlspecialchars($v['var_name']) ?> (<?= htmlspecialchars($v['audio_file']) ?>)
+                                                    </option>
                                                 <?php endforeach; ?>
                                             </optgroup>
                                         <?php endif; ?>
@@ -795,8 +805,19 @@ function openScheduleModal() {
     document.getElementById('schPrayerOffset').value = '0';
 
     const schAudio = document.getElementById('schAudio');
-    if (schAudio.options.length > 0) {
-        schAudio.selectedIndex = 0;
+    if (schAudio) {
+        // Cari option VAR:NOTIF
+        let foundNotif = false;
+        for (let i = 0; i < schAudio.options.length; i++) {
+            if (schAudio.options[i].value === 'VAR:NOTIF') {
+                schAudio.selectedIndex = i;
+                foundNotif = true;
+                break;
+            }
+        }
+        if (!foundNotif && schAudio.options.length > 0) {
+            schAudio.selectedIndex = 0;
+        }
     }
 
     setDaysPreset('workdays');

@@ -1,3 +1,14 @@
+[2026-11-17] Pembaruan UI Audio & Jadwal: Kelola Kategori Audio, Default VAR:NOTIF, & Text Biasa Rangkaian Bel
+- Penambahan tombol dan modal "Kelola Kategori" di halaman audio (`audio.php`):
+  * Pengguna dapat menambah, mengedit, dan menghapus pilihan kategori audio kustom secara dinamis.
+  * Dropdown kategori di pop-up "Edit File Audio" otomatis mengambil data dari tabel master `audio_categories`.
+- Prioritas Default `VAR:NOTIF` pada Tambah Jadwal (`schedules.php`):
+  * Saat membuka modal Tambah Jadwal, pilihan audio otomatis mengarah ke `VAR:NOTIF` sebagai pilihan pertama.
+  * Opsi `VAR:NOTIF` diurutkan di baris paling atas pada grup Variabel Audio Dinamis.
+- Penyederhanaan Tampilan Rangkaian Audio di Jadwal (`schedules.php`):
+  * Menghapus badge label "Rangkaian Audio:", "Intro:", "Utama:", dan "Outro:".
+  * Mengubahnya menjadi baris teks bersih dan rapi (misal: `chime-pendek.wav -> VAR:NOTIF -> outro.mp3`) tanpa kotak-kotak badge yang berlebihan.
+
 [2026-11-17] Pembaruan Modal Edit File Audio: Kategori Audio & Tombol Edit
 - Mengubah tombol 'Rename' menjadi tombol 'Edit' di setiap item koleksi audio.
 - Memperluas modal popup menjadi "Edit File Audio (Nama & Kategori)":

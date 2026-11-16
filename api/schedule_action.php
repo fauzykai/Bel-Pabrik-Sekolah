@@ -375,6 +375,74 @@ try {
             schedule_json_response(true, "Variabel '{$existing['var_name']}' dihapus. Jadwal yang memakainya dikembalikan ke file fisik '{$target_file}'");
             break;
 
+        case 'get_audio_categories':
+            // Mengambil daftar master kategori file audio
+            $categories = get_audio_category_options();
+            schedule_json_response(true, 'Kategori audio berhasil dimuat', ['categories' => $categories]);
+            break;
+
+        case 'save_audio_category':
+            // Menambah atau mengupdate nama kategori file audio
+            $cat_id = (int)($_POST['category_id'] ?? 0);
+            $cat_name = strtolower(trim($_POST['name'] ?? ''));
+
+            if (empty($cat_name)) {
+                schedule_json_response(false, 'Nama kategori audio tidak boleh kosong');
+            }
+
+            if ($cat_id > 0) {
+                $stmt_chk = $db->prepare("SELECT * FROM audio_categories WHERE id = ?");
+                $stmt_chk->execute([$cat_id]);
+                $existing = $stmt_chk->fetch(PDO::FETCH_ASSOC);
+                if (!$existing) {
+                    schedule_json_response(false, 'Kategori tidak ditemukan');
+                }
+
+                $stmt_name = $db->prepare("SELECT id FROM audio_categories WHERE LOWER(name) = ? AND id != ?");
+                $stmt_name->execute([$cat_name, $cat_id]);
+                if ($stmt_name->fetch()) {
+                    schedule_json_response(false, "Kategori '{$cat_name}' sudah ada.");
+                }
+
+                $old_name = $existing['name'];
+                $db->prepare("UPDATE audio_categories SET name = ? WHERE id = ?")->execute([$cat_name, $cat_id]);
+                // Update file-file audio yang memiliki kategori ini
+                $db->prepare("UPDATE audio_file_meta SET category = ? WHERE category = ?")->execute([$cat_name, $old_name]);
+
+                schedule_json_response(true, "Kategori audio '{$cat_name}' berhasil diperbarui");
+            } else {
+                $stmt_name = $db->prepare("SELECT id FROM audio_categories WHERE LOWER(name) = ?");
+                $stmt_name->execute([$cat_name]);
+                if ($stmt_name->fetch()) {
+                    schedule_json_response(false, "Kategori '{$cat_name}' sudah terdaftar.");
+                }
+
+                $db->prepare("INSERT INTO audio_categories (name, is_system) VALUES (?, 0)")->execute([$cat_name]);
+                schedule_json_response(true, "Kategori audio baru '{$cat_name}' berhasil ditambahkan");
+            }
+            break;
+
+        case 'delete_audio_category':
+            // Menghapus kategori audio kustom
+            $cat_id = (int)($_POST['category_id'] ?? 0);
+            $stmt_chk = $db->prepare("SELECT * FROM audio_categories WHERE id = ?");
+            $stmt_chk->execute([$cat_id]);
+            $existing = $stmt_chk->fetch(PDO::FETCH_ASSOC);
+
+            if (!$existing) {
+                schedule_json_response(false, 'Kategori tidak ditemukan');
+            }
+            if (!empty($existing['is_system'])) {
+                schedule_json_response(false, 'Kategori bawaan sistem tidak dapat dihapus');
+            }
+
+            // Kembalikan audio yang memakai kategori ini ke 'utama'
+            $db->prepare("UPDATE audio_file_meta SET category = 'utama' WHERE category = ?")->execute([$existing['name']]);
+            $db->prepare("DELETE FROM audio_categories WHERE id = ?")->execute([$cat_id]);
+
+            schedule_json_response(true, "Kategori '{$existing['name']}' dihapus. File yang memakainya dialihkan ke 'utama'");
+            break;
+
         default:
             schedule_json_response(false, 'Aksi jadwal tidak valid');
             break;

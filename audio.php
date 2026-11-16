@@ -148,6 +148,7 @@ foreach ($scanned as $f) {
     }
 }
 $audio_variables = get_all_audio_variables();
+$audio_cat_options = get_audio_category_options();
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -155,7 +156,10 @@ $audio_variables = get_all_audio_variables();
         <h5 class="fw-bold mb-0">Koleksi Suara & Variabel Bel</h5>
         <span class="text-secondary small">Kelola file fisik audio, variabel alias dinamis, dan TTS</span>
     </div>
-    <div class="d-flex gap-1">
+    <div class="d-flex gap-1 flex-wrap justify-content-end">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openAudioCategoryModal()">
+            <i class="bi bi-tag me-1"></i> Kelola Kategori
+        </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#variableModal">
             <i class="bi bi-braces-asterisk me-1"></i> Variabel Audio
         </button>
@@ -365,11 +369,9 @@ $audio_variables = get_all_audio_variables();
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Kategori Audio:</label>
                         <select class="form-select" name="audio_category" id="inpEditCategory">
-                            <option value="utama">Utama (Nada Bel Masuk, Istirahat, Pulang)</option>
-                            <option value="intro outro">Intro Outro (Chime, Ding-Dong Pembuka / Penutup)</option>
-                            <option value="kurir">Kurir (Pemberitahuan Paket, Tamu, Pengiriman)</option>
-                            <option value="pengumuman">Pengumuman (Informasi Khusus, Darurat)</option>
-                            <option value="lainnya">Lainnya</option>
+                            <?php foreach ($audio_cat_options as $ac): ?>
+                                <option value="<?= htmlspecialchars($ac['name']) ?>"><?= ucfirst(htmlspecialchars($ac['name'])) ?></option>
+                            <?php endforeach; ?>
                         </select>
                         <div class="form-text small">
                             *Jika nama file diubah, seluruh jadwal bel & tombol IoT yang memakainya akan otomatis disinkronkan.
@@ -381,6 +383,52 @@ $audio_variables = get_all_audio_variables();
                     <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Kelola Kategori File Audio -->
+<div class="modal fade" id="audioCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-tags-fill text-primary me-1"></i> Kelola Kategori File Audio
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Form Tambah/Edit Kategori Cepat -->
+                <form id="formAudioCategory" onsubmit="saveAudioCategory(event)" class="card p-3 bg-light border mb-3">
+                    <input type="hidden" id="inpAudioCatId" value="0">
+                    <span class="small fw-bold text-secondary text-uppercase mb-2" id="audioCatFormTitle">
+                        <i class="bi bi-plus-circle me-1"></i> Tambah Kategori Audio Baru
+                    </span>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-8">
+                            <label class="form-label small fw-semibold mb-1">Nama Kategori Audio</label>
+                            <input type="text" class="form-control form-control-sm" id="inpAudioCatName" placeholder="Contoh: kurir, istirahat, pengumuman" required>
+                        </div>
+                        <div class="col-12 col-sm-4 d-flex gap-1">
+                            <button type="button" class="btn btn-light btn-sm border d-none w-50" id="btnCancelEditAudioCat" onclick="resetAudioCategoryForm()">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-sm w-100" id="btnSubmitAudioCat">
+                                <i class="bi bi-check-lg me-1"></i> Simpan
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Daftar Kategori Audio -->
+                <span class="small fw-bold text-secondary text-uppercase d-block mb-2">
+                    <i class="bi bi-list-ul me-1"></i> Daftar Pilihan Kategori Audio
+                </span>
+                <div class="list-group list-group-flush border rounded small" id="audioCategoryListContainer">
+                    <!-- Dimuat via JavaScript loadAudioCategoryOptions() -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
+            </div>
         </div>
     </div>
 </div>
@@ -657,7 +705,144 @@ document.addEventListener('DOMContentLoaded', () => {
     if (varModal) {
         varModal.addEventListener('show.bs.modal', loadAudioVariables);
     }
+    const catModal = document.getElementById('audioCategoryModal');
+    if (catModal) {
+        catModal.addEventListener('show.bs.modal', loadAudioCategoryOptions);
+    }
 });
+
+/**
+ * Buka modal kelola kategori audio
+ */
+function openAudioCategoryModal() {
+    resetAudioCategoryForm();
+    loadAudioCategoryOptions();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('audioCategoryModal')).show();
+}
+
+/**
+ * Memuat opsi kategori audio dari backend
+ */
+function loadAudioCategoryOptions() {
+    const container = document.getElementById('audioCategoryListContainer');
+    if (!container) return;
+    container.innerHTML = '<div class="p-3 text-center text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat kategori...</div>';
+
+    fetch('api/schedule_action.php?action=get_audio_categories')
+    .then(res => res.json())
+    .then(data => {
+        if (!data.success) {
+            container.innerHTML = `<div class="p-3 text-center text-danger">${data.message}</div>`;
+            return;
+        }
+
+        const cats = data.categories || [];
+        if (cats.length === 0) {
+            container.innerHTML = '<div class="p-3 text-center text-muted">Belum ada kategori audio.</div>';
+            return;
+        }
+
+        let html = '';
+        cats.forEach(c => {
+            const isSystem = parseInt(c.is_system) === 1;
+            const systemBadge = isSystem ? '<span class="badge bg-light text-muted border ms-1" style="font-size:0.65rem;">Bawaan</span>' : '';
+            const actionBtns = isSystem ? 
+                `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled title="Kategori bawaan sistem"><i class="bi bi-lock"></i></button>` :
+                `<div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="editAudioCategory(${c.id}, '${escapeHtml(c.name)}')" title="Edit"><i class="bi bi-pencil"></i></button>
+                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteAudioCategory(${c.id}, '${escapeHtml(c.name)}')" title="Hapus"><i class="bi bi-trash"></i></button>
+                </div>`;
+
+            html += `<div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                <div>
+                    <span class="fw-semibold text-dark text-capitalize">${escapeHtml(c.name)}</span>
+                    ${systemBadge}
+                </div>
+                ${actionBtns}
+            </div>`;
+        });
+        container.innerHTML = html;
+    })
+    .catch(err => {
+        container.innerHTML = `<div class="p-3 text-center text-danger">Koneksi terputus: ${err}</div>`;
+    });
+}
+
+function resetAudioCategoryForm() {
+    document.getElementById('inpAudioCatId').value = '0';
+    document.getElementById('inpAudioCatName').value = '';
+    document.getElementById('audioCatFormTitle').innerHTML = '<i class="bi bi-plus-circle me-1"></i> Tambah Kategori Audio Baru';
+    document.getElementById('btnSubmitAudioCat').innerHTML = '<i class="bi bi-check-lg me-1"></i> Simpan';
+    document.getElementById('btnCancelEditAudioCat').classList.add('d-none');
+}
+
+function editAudioCategory(id, name) {
+    document.getElementById('inpAudioCatId').value = id;
+    document.getElementById('inpAudioCatName').value = name;
+    document.getElementById('audioCatFormTitle').innerHTML = '<i class="bi bi-pencil me-1"></i> Edit Kategori Audio';
+    document.getElementById('btnSubmitAudioCat').innerHTML = '<i class="bi bi-check-lg me-1"></i> Perbarui';
+    document.getElementById('btnCancelEditAudioCat').classList.remove('d-none');
+    document.getElementById('inpAudioCatName').focus();
+}
+
+function saveAudioCategory(e) {
+    e.preventDefault();
+    const id = document.getElementById('inpAudioCatId').value;
+    const name = document.getElementById('inpAudioCatName').value.trim();
+    const btn = document.getElementById('btnSubmitAudioCat');
+    btn.disabled = true;
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'save_audio_category',
+            category_id: id,
+            name: name
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message, data.success);
+        if (data.success) {
+            resetAudioCategoryForm();
+            loadAudioCategoryOptions();
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        showToast('Gagal menyimpan kategori audio: ' + err, false);
+    })
+    .finally(() => {
+        btn.disabled = false;
+    });
+}
+
+function deleteAudioCategory(id, name) {
+    if (!confirm(`Hapus kategori audio "${name}"? File audio dengan kategori ini akan dialihkan ke "utama".`)) {
+        return;
+    }
+
+    fetch('api/schedule_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'delete_audio_category',
+            category_id: id
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        showToast(data.message, data.success);
+        if (data.success) {
+            loadAudioCategoryOptions();
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        showToast('Gagal menghapus kategori audio: ' + err, false);
+    });
+}
 
 function escapeHtml(str) {
     if (!str) return '';

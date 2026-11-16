@@ -182,9 +182,29 @@ try {
     // 9. Tabel Metadata Kategori Audio (File Audio Category)
     $db->exec("CREATE TABLE IF NOT EXISTS audio_file_meta (
         filename TEXT PRIMARY KEY,
-        category TEXT DEFAULT 'utama',      -- 'intro_outro', 'utama', 'kurir', dll
+        category TEXT DEFAULT 'utama',      -- 'intro outro', 'utama', 'kurir', dll
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )");
+
+    // 10. Tabel Master Daftar Pilihan Kategori Audio
+    $db->exec("CREATE TABLE IF NOT EXISTS audio_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE NOT NULL,
+        is_system INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
+    $default_audio_cats = [
+        ['utama', 1],
+        ['intro outro', 1],
+        ['kurir', 1],
+        ['pengumuman', 0],
+        ['lainnya', 0]
+    ];
+    $stmt_acat = $db->prepare("INSERT OR IGNORE INTO audio_categories (name, is_system) VALUES (?, ?)");
+    foreach ($default_audio_cats as $ac) {
+        $stmt_acat->execute($ac);
+    }
 
     // Inisialisasi Pengaturan Default
     $default_settings = [

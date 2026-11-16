@@ -551,3 +551,38 @@ function set_audio_category($filename, $category) {
         return false;
     }
 }
+
+/**
+ * Mengambil daftar master pilihan kategori audio
+ *
+ * @return array
+ */
+function get_audio_category_options() {
+    try {
+        $db = get_db_connection();
+        $db->exec("CREATE TABLE IF NOT EXISTS audio_categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE NOT NULL,
+            is_system INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        $count = $db->query("SELECT COUNT(*) FROM audio_categories")->fetchColumn();
+        if ($count == 0) {
+            $db->exec("INSERT OR IGNORE INTO audio_categories (name, is_system) VALUES 
+                ('utama', 1),
+                ('intro outro', 1),
+                ('kurir', 1),
+                ('pengumuman', 0),
+                ('lainnya', 0)");
+        }
+        return $db->query("SELECT * FROM audio_categories ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        return [
+            ['id' => 1, 'name' => 'utama', 'is_system' => 1],
+            ['id' => 2, 'name' => 'intro outro', 'is_system' => 1],
+            ['id' => 3, 'name' => 'kurir', 'is_system' => 1],
+            ['id' => 4, 'name' => 'pengumuman', 'is_system' => 0],
+            ['id' => 5, 'name' => 'lainnya', 'is_system' => 0]
+        ];
+    }
+}
