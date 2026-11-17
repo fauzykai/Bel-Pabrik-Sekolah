@@ -1,3 +1,10 @@
+[2026-11-17] Sinkronisasi Kode Fitur Baru ke STB (192.168.0.55)
+- Sinkronisasi kode program lengkap ke `/var/www/html/alarm/` di STB `192.168.0.55`:
+  * Menjaga file database SQLite (`bell.db`) yang sudah ada di STB tanpa mengubah atau menghapus 9 alarm yang telah terpasang.
+  * Menjalankan `init_db.php` untuk migrasi skema tabel baru (kategori, variabel audio dinamis, log pemencetan IoT) secara non-destruktif.
+  * Menyinkronkan fitur Export/Import (JSON & ZIP), fitur Stop Audio Now (`/alarm/stop/` & `/stop/`), input jam 24 jam pasti, dan tombol upload audio langsung.
+  * Merestart service daemon `alarm-bell.service` di STB dan memastikan status aktif berjalan normal.
+
 [2026-11-17] Perbaikan Modal Popup & Backdrop Gelap (`schedules.php` & `includes/footer.php`)
 - Memperbaiki tag penutup `</div>` yang kurang pada kontainer `#blockAudioTTS` di `schedules.php` yang menyebabkan struktur HTML modal terdorong masuk ke elemen modal lain.
 - Menghapus pemuatan ganda script `bootstrap.bundle.min.js` di `includes/footer.php` (karena sudah dimuat di `header.php`) yang memicu konflik listener instance modal Bootstrap.
