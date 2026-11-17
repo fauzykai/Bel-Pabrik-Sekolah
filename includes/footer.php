@@ -139,8 +139,6 @@
     </div>
 </div>
 
-<!-- Offline JS Bundle -->
-<script src="assets/js/bootstrap.bundle.min.js"></script>
 <script>
 /**
  * Menampilkan pesan toast bootstrap

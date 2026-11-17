@@ -1,3 +1,8 @@
+[2026-11-17] Perbaikan Modal Popup & Backdrop Gelap (`schedules.php` & `includes/footer.php`)
+- Memperbaiki tag penutup `</div>` yang kurang pada kontainer `#blockAudioTTS` di `schedules.php` yang menyebabkan struktur HTML modal terdorong masuk ke elemen modal lain.
+- Menghapus pemuatan ganda script `bootstrap.bundle.min.js` di `includes/footer.php` (karena sudah dimuat di `header.php`) yang memicu konflik listener instance modal Bootstrap.
+- Mengubah tombol pemicu modal Export, Import, dan Kelola Kategori di header jadwal menggunakan atribut deklaratif `data-bs-toggle="modal"` dan `data-bs-target="#..."` sehingga modal selalu muncul di atas backdrop.
+
 [2026-11-17] Fitur Export & Import Jadwal Bel (Termasuk Opsi Dengan File Audio)
 - Fitur Export Jadwal (`schedules.php` & `api/schedule_action.php`):
   * Tombol 'Export' di bagian atas halaman jadwal.

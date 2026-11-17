@@ -52,13 +52,13 @@ $days_map = [
         <span class="text-secondary small">Setiap jadwal dapat memiliki audio Intro, Utama, dan Outro</span>
     </div>
     <div class="d-flex flex-wrap gap-1">
-        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openExportModal()" title="Export Jadwal Bel (JSON / ZIP)">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#exportScheduleModal" title="Export Jadwal Bel (JSON / ZIP)">
             <i class="bi bi-download me-1"></i> Export
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openImportModal()" title="Import Jadwal Bel dari File">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#importScheduleModal" title="Import Jadwal Bel dari File">
             <i class="bi bi-upload me-1"></i> Import
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openCategoryModal()">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#categoryModal">
             <i class="bi bi-tag me-1"></i> Kelola Kategori
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddModal" onclick="openScheduleModal()">
@@ -446,6 +446,8 @@ $days_map = [
                                         </button>
                                     </div>
                                 </div>
+                            </div>
+
                             <!-- Pilihan 3: Upload File Audio Langsung -->
                             <div id="blockAudioUpload" class="d-none border rounded p-2 bg-white mt-2">
                                 <div class="mb-2">
