@@ -1,3 +1,8 @@
+[2026-11-17] Perbaikan Hak Akses Sudoers & Tombol Stop Audio di STB Linux
+- Menambahkan izin `/usr/bin/killall` dan `/usr/bin/pkill` pada file `/etc/sudoers.d/alarm-bell` di STB Linux sehingga user `www-data` (Apache/PHP) dapat membunuh proses audio Linux (`mpg123`, `aplay`, `mpv`) yang dijalankan oleh daemon scheduler `root`.
+- Memperbaiki fungsi JavaScript `stopAudioNow()` di `includes/footer.php` agar mampu mendeteksi dan menghentikan audio preview browser lokal baik pada `#browserAudioPreview` maupun `#browserAudioPlayer` (halaman kelola audio).
+- Menyinkronkan file perbaikan ke STB `192.168.0.55` dan memverifikasi eksekusi penghentian audio via CLI dan endpoint API.
+
 [2026-11-17] Sinkronisasi Kode Fitur Baru ke STB (192.168.0.55)
 - Sinkronisasi kode program lengkap ke `/var/www/html/alarm/` di STB `192.168.0.55`:
   * Menjaga file database SQLite (`bell.db`) yang sudah ada di STB tanpa mengubah atau menghapus 9 alarm yang telah terpasang.

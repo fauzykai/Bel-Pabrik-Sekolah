@@ -346,10 +346,15 @@ function sendSilentRequest(modeType, value) {
  */
 function stopAudioNow() {
     // 1. Matikan juga audio preview yang mungkin sedang diputar di browser HP/laptop
-    const browserPlayer = document.getElementById('browserAudioPreview');
+    const browserPlayer = document.getElementById('browserAudioPreview') || document.getElementById('browserAudioPlayer');
     if (browserPlayer) {
         browserPlayer.pause();
         browserPlayer.currentTime = 0;
+    }
+    // Reset tombol play jika sedang aktif di audio.php
+    if (typeof resetPlayBtn === 'function' && typeof currentPlayingBtn !== 'undefined' && currentPlayingBtn) {
+        resetPlayBtn(currentPlayingBtn);
+        currentPlayingBtn = null;
     }
 
     // 2. Kirim sinyal stop ke endpoint backend STB
