@@ -73,9 +73,15 @@ function play_audio_file($filename) {
         }
         passthru($cmd);
     } else {
-        // Fallback untuk uji coba di Windows
-        $ps = "powershell -c \"(New-Object Media.SoundPlayer '{$audio_path}').PlaySync()\"";
-        exec($ps);
+        // Fallback untuk uji coba di Windows (.wav pakai SoundPlayer, .mp3 pakai WMP COM object)
+        $ext = strtolower(pathinfo($real_filename, PATHINFO_EXTENSION));
+        if ($ext === 'wav') {
+            $ps = "powershell -c \"(New-Object Media.SoundPlayer '{$audio_path}').PlaySync()\"";
+            exec($ps);
+        } else {
+            $ps = "powershell -c \"\$wmp = New-Object -ComObject WMPlayer.OCX; \$wmp.URL = '{$audio_path}'; \$wmp.controls.play(); while(\$wmp.playState -ne 1 -and \$wmp.playState -ne 8) { Start-Sleep -Milliseconds 200 }\"";
+            exec($ps);
+        }
     }
 
     echo "[DONE] Selesai memutar: {$filename}\n";

@@ -58,11 +58,11 @@ $fardhuNames = [
 
 <form id="formJwsSettings" onsubmit="saveJwsSettings(event)" enctype="multipart/form-data">
 
-    <!-- 05. DURASI & KONTROL PER-SHOLAT FARDHU -->
+    <!-- 01. DURASI & KONTROL PER-SHOLAT FARDHU -->
     <div class="card mb-3 bg-white">
         <div class="card-header bg-transparent py-2 d-flex justify-content-between align-items-center">
             <span class="fw-semibold text-secondary small text-uppercase">
-                <i class="bi bi-list-check me-1"></i> 05. Durasi & Kontrol Per-Sholat Fardhu
+                <i class="bi bi-list-check me-1"></i> 01. Durasi & Kontrol Per-Sholat Fardhu
             </span>
         </div>
         <div class="card-body p-3">
@@ -73,6 +73,12 @@ $fardhuNames = [
             <div class="row g-3">
                 <?php foreach ($fardhuNames as $pk => $pLabel): 
                     $fCfg = $jws_cfg['fardhu'][$pk] ?? [];
+                    // Default aktif jika belum diatur di database
+                    $chkTahrim = isset($fCfg['enable_tahrim']) ? !empty($fCfg['enable_tahrim']) : true;
+                    $chkAdzan = isset($fCfg['enable_adzan']) ? !empty($fCfg['enable_adzan']) : true;
+                    $chkNotif = isset($fCfg['enable_notifikasi']) ? !empty($fCfg['enable_notifikasi']) : true;
+                    $chkP30m = isset($fCfg['enable_pengingat_30m']) ? !empty($fCfg['enable_pengingat_30m']) : true;
+                    $chkIqomah = isset($fCfg['enable_iqomah']) ? !empty($fCfg['enable_iqomah']) : true;
                 ?>
                     <div class="col-12">
                         <div class="p-3 border rounded bg-light">
@@ -80,23 +86,23 @@ $fardhuNames = [
                                 <span class="fw-bold text-primary fs-6"><?= $pLabel ?></span>
                                 <div class="d-flex flex-wrap gap-2">
                                     <div class="form-check form-check-inline m-0">
-                                        <input class="form-check-input" type="checkbox" name="enable_tahrim_<?= $pk ?>" id="chk_tahrim_<?= $pk ?>" value="1" <?= !empty($fCfg['enable_tahrim']) ? 'checked' : '' ?>>
+                                        <input class="form-check-input" type="checkbox" name="enable_tahrim_<?= $pk ?>" id="chk_tahrim_<?= $pk ?>" value="1" <?= $chkTahrim ? 'checked' : '' ?>>
                                         <label class="form-check-label small fw-semibold text-success" for="chk_tahrim_<?= $pk ?>">Tahrim</label>
                                     </div>
                                     <div class="form-check form-check-inline m-0">
-                                        <input class="form-check-input" type="checkbox" name="enable_adzan_<?= $pk ?>" id="chk_adzan_<?= $pk ?>" value="1" <?= !empty($fCfg['enable_adzan']) ? 'checked' : '' ?>>
+                                        <input class="form-check-input" type="checkbox" name="enable_adzan_<?= $pk ?>" id="chk_adzan_<?= $pk ?>" value="1" <?= $chkAdzan ? 'checked' : '' ?>>
                                         <label class="form-check-label small fw-semibold text-info" for="chk_adzan_<?= $pk ?>">Adzan</label>
                                     </div>
                                     <div class="form-check form-check-inline m-0">
-                                        <input class="form-check-input" type="checkbox" name="enable_notifikasi_<?= $pk ?>" id="chk_notif_<?= $pk ?>" value="1" <?= !empty($fCfg['enable_notifikasi']) ? 'checked' : '' ?>>
+                                        <input class="form-check-input" type="checkbox" name="enable_notifikasi_<?= $pk ?>" id="chk_notif_<?= $pk ?>" value="1" <?= $chkNotif ? 'checked' : '' ?>>
                                         <label class="form-check-label small fw-semibold text-warning" for="chk_notif_<?= $pk ?>">Notif</label>
                                     </div>
                                     <div class="form-check form-check-inline m-0">
-                                        <input class="form-check-input" type="checkbox" name="enable_pengingat_30m_<?= $pk ?>" id="chk_p30m_<?= $pk ?>" value="1" <?= !empty($fCfg['enable_pengingat_30m']) ? 'checked' : '' ?>>
+                                        <input class="form-check-input" type="checkbox" name="enable_pengingat_30m_<?= $pk ?>" id="chk_p30m_<?= $pk ?>" value="1" <?= $chkP30m ? 'checked' : '' ?>>
                                         <label class="form-check-label small fw-semibold text-danger" for="chk_p30m_<?= $pk ?>">30m</label>
                                     </div>
                                     <div class="form-check form-check-inline m-0">
-                                        <input class="form-check-input" type="checkbox" name="enable_iqomah_<?= $pk ?>" id="chk_iqomah_<?= $pk ?>" value="1" <?= !empty($fCfg['enable_iqomah']) ? 'checked' : '' ?>>
+                                        <input class="form-check-input" type="checkbox" name="enable_iqomah_<?= $pk ?>" id="chk_iqomah_<?= $pk ?>" value="1" <?= $chkIqomah ? 'checked' : '' ?>>
                                         <label class="form-check-label small fw-semibold text-secondary" for="chk_iqomah_<?= $pk ?>">Iqomah</label>
                                     </div>
                                 </div>
@@ -120,7 +126,7 @@ $fardhuNames = [
                                 <div class="col-6 col-md-3">
                                     <label class="form-label small text-muted mb-1" style="font-size: 0.72rem;">Jeda Menuju Iqomah</label>
                                     <div class="input-group input-group-sm">
-                                        <input type="number" name="durasi_iqamah_<?= $pk ?>" class="form-control text-center" min="1" max="30" value="<?= (int)($fCfg['durasi_iqamah'] ?? 10) ?>">
+                                        <input type="number" name="durasi_iqamah_<?= $pk ?>" class="form-control text-center" min="1" max="30" value="<?= (int)($fCfg['durasi_iqamah'] ?? ($pk === 'maghrib' ? 7 : 10)) ?>">
                                         <span class="input-group-text">m</span>
                                     </div>
                                 </div>
@@ -160,11 +166,11 @@ $fardhuNames = [
         </div>
     </div>
 
-    <!-- 06. AUDIO ADZAN -->
+    <!-- 02. AUDIO ADZAN -->
     <div class="card mb-3 bg-white">
         <div class="card-header bg-transparent py-2">
             <span class="fw-semibold text-secondary small text-uppercase">
-                <i class="bi bi-megaphone me-1"></i> 06. Audio Adzan
+                <i class="bi bi-megaphone me-1"></i> 02. Audio Adzan
             </span>
         </div>
         <div class="card-body p-3">
@@ -201,20 +207,23 @@ $fardhuNames = [
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top">
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="playJwsBrowserPreview('adzan', this)">
+                    <i class="bi bi-play-circle me-1"></i> <span>Dengar di HP/Browser</span>
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="testJwsAudio('adzan')">
-                    <i class="bi bi-play-circle me-1"></i> Uji Putar Suara Adzan di Speaker
+                    <i class="bi bi-speaker me-1"></i> <span>Tes di Speaker STB</span>
                 </button>
                 <span class="small text-muted" id="statusTest_adzan">Siap</span>
             </div>
         </div>
     </div>
 
-    <!-- 07. AUDIO TAHRIM (MENJELANG ADZAN) -->
+    <!-- 03. AUDIO TAHRIM (MENJELANG ADZAN) -->
     <div class="card mb-3 bg-white">
         <div class="card-header bg-transparent py-2">
             <span class="fw-semibold text-secondary small text-uppercase">
-                <i class="bi bi-music-note-beamed me-1"></i> 07. Audio Tahrim (Menjelang Adzan)
+                <i class="bi bi-music-note-beamed me-1"></i> 03. Audio Tahrim (Menjelang Adzan)
             </span>
         </div>
         <div class="card-body p-3">
@@ -258,20 +267,23 @@ $fardhuNames = [
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top">
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="playJwsBrowserPreview('tahrim', this)">
+                    <i class="bi bi-play-circle me-1"></i> <span>Dengar di HP/Browser</span>
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="testJwsAudio('tahrim')">
-                    <i class="bi bi-play-circle me-1"></i> Uji Putar Suara Tahrim di Speaker
+                    <i class="bi bi-speaker me-1"></i> <span>Tes di Speaker STB</span>
                 </button>
                 <span class="small text-muted" id="statusTest_tahrim">Siap</span>
             </div>
         </div>
     </div>
 
-    <!-- 08. AUDIO IQOMAH -->
+    <!-- 04. AUDIO IQOMAH -->
     <div class="card mb-3 bg-white">
         <div class="card-header bg-transparent py-2">
             <span class="fw-semibold text-secondary small text-uppercase">
-                <i class="bi bi-bell me-1"></i> 08. Audio Iqomah
+                <i class="bi bi-bell me-1"></i> 04. Audio Iqomah
             </span>
         </div>
         <div class="card-body p-3">
@@ -303,20 +315,23 @@ $fardhuNames = [
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top">
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="playJwsBrowserPreview('iqomah', this)">
+                    <i class="bi bi-play-circle me-1"></i> <span>Dengar di HP/Browser</span>
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="testJwsAudio('iqomah')">
-                    <i class="bi bi-play-circle me-1"></i> Uji Putar Suara Iqomah di Speaker
+                    <i class="bi bi-speaker me-1"></i> <span>Tes di Speaker STB</span>
                 </button>
                 <span class="small text-muted" id="statusTest_iqomah">Siap</span>
             </div>
         </div>
     </div>
 
-    <!-- 09. AUDIO NOTIFIKASI & JEDA TRANSISI -->
+    <!-- 05. AUDIO NOTIFIKASI & JEDA TRANSISI -->
     <div class="card mb-3 bg-white">
         <div class="card-header bg-transparent py-2">
             <span class="fw-semibold text-secondary small text-uppercase">
-                <i class="bi bi-broadcast me-1"></i> 09. Audio Notifikasi & Jeda Transisi
+                <i class="bi bi-broadcast me-1"></i> 05. Audio Notifikasi & Jeda Transisi
             </span>
         </div>
         <div class="card-body p-3">
@@ -360,20 +375,23 @@ $fardhuNames = [
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top">
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="playJwsBrowserPreview('notifikasi', this)">
+                    <i class="bi bi-play-circle me-1"></i> <span>Dengar di HP/Browser</span>
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="testJwsAudio('notifikasi')">
-                    <i class="bi bi-play-circle me-1"></i> Uji Putar Suara Notifikasi di Speaker
+                    <i class="bi bi-speaker me-1"></i> <span>Tes di Speaker STB</span>
                 </button>
                 <span class="small text-muted" id="statusTest_notifikasi">Siap</span>
             </div>
         </div>
     </div>
 
-    <!-- 10. AUDIO PENGINGAT 30 MENIT ADZAN -->
+    <!-- 06. AUDIO PENGINGAT 30 MENIT ADZAN -->
     <div class="card mb-3 bg-white">
         <div class="card-header bg-transparent py-2">
             <span class="fw-semibold text-secondary small text-uppercase">
-                <i class="bi bi-alarm me-1"></i> 10. Audio Pengingat 30 Menit Adzan
+                <i class="bi bi-alarm me-1"></i> 06. Audio Pengingat 30 Menit Adzan
             </span>
         </div>
         <div class="card-body p-3">
@@ -413,9 +431,12 @@ $fardhuNames = [
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top">
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="playJwsBrowserPreview('pengingat_30m', this)">
+                    <i class="bi bi-play-circle me-1"></i> <span>Dengar di HP/Browser</span>
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="testJwsAudio('pengingat_30m')">
-                    <i class="bi bi-play-circle me-1"></i> Uji Putar Suara Pengingat di Speaker
+                    <i class="bi bi-speaker me-1"></i> <span>Tes di Speaker STB</span>
                 </button>
                 <span class="small text-muted" id="statusTest_pengingat_30m">Siap</span>
             </div>
@@ -466,7 +487,78 @@ $fardhuNames = [
     </button>
 </form>
 
+<!-- Audio Element Tersembunyi untuk Preview Browser Lokal -->
+<audio id="browserAudioPlayer" class="d-none"></audio>
+
 <script>
+let currentJwsBtn = null;
+
+/**
+ * Memutar / menghentikan preview audio langsung di browser HP/PC
+ *
+ * @param {string} type 'adzan', 'tahrim', 'iqomah', 'notifikasi', 'pengingat_30m'
+ * @param {HTMLElement} btn Tombol yang ditekan
+ */
+function playJwsBrowserPreview(type, btn) {
+    const player = document.getElementById('browserAudioPlayer');
+
+    if (currentJwsBtn === btn && !player.paused) {
+        player.pause();
+        player.currentTime = 0;
+        resetJwsBtn(btn);
+        currentJwsBtn = null;
+        return;
+    }
+
+    if (currentJwsBtn && currentJwsBtn !== btn) {
+        resetJwsBtn(currentJwsBtn);
+    }
+
+    // Ambil nama file audio berdasarkan pilihan dropdown
+    fetch('api/system_action.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            action: 'get_jws_audio_url',
+            type: type
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (!data.success || !data.audio_url) {
+            showToast(data.message || 'File audio tidak ditemukan', false);
+            return;
+        }
+
+        player.src = data.audio_url;
+        player.play().then(() => {
+            currentJwsBtn = btn;
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('btn-secondary');
+            btn.innerHTML = '<i class="bi bi-stop-circle me-1"></i> <span>Stop</span>';
+        }).catch(err => {
+            showToast('Browser memblokir autoplay: ' + err, false);
+            resetJwsBtn(btn);
+            currentJwsBtn = null;
+        });
+
+        player.onended = () => {
+            resetJwsBtn(btn);
+            currentJwsBtn = null;
+        };
+    })
+    .catch(err => {
+        showToast('Gagal memuat audio: ' + err, false);
+    });
+}
+
+function resetJwsBtn(btn) {
+    if (!btn) return;
+    btn.classList.remove('btn-secondary');
+    btn.classList.add('btn-outline-secondary');
+    btn.innerHTML = '<i class="bi bi-play-circle me-1"></i> <span>Dengar di HP/Browser</span>';
+}
+
 /**
  * Toggle tampilan box custom file saat dropdown custom dipilih
  *

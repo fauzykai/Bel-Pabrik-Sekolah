@@ -1,3 +1,18 @@
+[2026-11-27] Pembaruan Tab JWS: Penataan Menu 01-06, Opsi Dengar di HP, & Default Aktif Semua Fitur Sholat
+- Mengurutkan ulang penomoran menu pada halaman `jws.php` mulai dari nomor 1 sampai 6:
+  * 01. Durasi & Kontrol Per-Sholat Fardhu
+  * 02. Audio Adzan
+  * 03. Audio Tahrim (Menjelang Adzan)
+  * 04. Audio Iqomah
+  * 05. Audio Notifikasi & Jeda Transisi
+  * 06. Audio Pengingat 30 Menit Adzan
+- Menjadikan seluruh fitur sholat (Tahrim, Adzan, Notif, 30m, Iqomah) tercentang aktif secara default pada 5 waktu sholat fardhu (Subuh, Dzuhur, Ashar, Maghrib, Isya).
+- Menyediakan tombol pemutaran ganda pada tiap kartu audio JWS:
+  * Tombol 'Dengar di HP/Browser': memutar suara langsung di speaker HP/laptop melalui HTML5 Audio API (`browserAudioPlayer`).
+  * Tombol 'Tes di Speaker STB': mengirim antrian pemutaran audio ke daemon hardware speaker STB.
+- Menambahkan endpoint `get_jws_audio_url` pada `api/system_action.php` untuk memuat URL audio preview ke browser.
+- Memperbaiki pemutar audio Windows pada `service/scheduler.php` agar mendukung format `.mp3` via Windows Media Player COM Object.
+
 [2026-11-27] Penambahan Tab & Pengaturan JWS (Jam Waktu Sholat Audio)
 - Menambahkan tab dan halaman baru `jws.php` khusus alarm sholat (Audio Only) mengadaptasi menu nomor 5, 6, 7, 8, 9, 10 dari JWS LCD:
   * Menu 05: Durasi & Kontrol Per-Sholat Fardhu (Checkbox toggle Tahrim, Adzan, Notif, 30m, Iqomah, serta input durasi menit hitung mundur dan kontrol senyap sementara jadwal terdekat/hari ini).

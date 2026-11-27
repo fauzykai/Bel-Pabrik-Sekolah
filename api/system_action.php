@@ -216,6 +216,19 @@ try {
             json_response(true, $info['status_text'], $info);
             break;
 
+        case 'get_jws_audio_url':
+            // Mengambil URL file audio JWS untuk preview langsung di browser
+            $type = trim($_POST['type'] ?? 'adzan');
+            $jwsCfg = load_jws_config();
+            $audioFile = resolve_jws_audio_file($type, $jwsCfg);
+            $realFile = resolve_audio_file($audioFile);
+            $audioUrl = 'uploads/audio/' . rawurlencode($realFile);
+            json_response(true, 'URL audio ditemukan', [
+                'audio_file' => $realFile,
+                'audio_url' => $audioUrl
+            ]);
+            break;
+
         case 'test_jws_audio':
             // Uji putar suara JWS langsung ke speaker STB
             $type = trim($_POST['type'] ?? 'adzan');
