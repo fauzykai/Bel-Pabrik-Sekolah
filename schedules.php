@@ -58,7 +58,7 @@ $days_map = [
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#importScheduleModal" title="Import Jadwal Bel dari File">
             <i class="bi bi-upload me-1"></i> Import
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#categoryModal">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openCategoryModal()">
             <i class="bi bi-tag me-1"></i> Kelola Kategori
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddModal" onclick="openScheduleModal()">
@@ -1267,6 +1267,8 @@ function deleteSchedule(id) {
     });
 }
 
+let currentScheduleCategories = [];
+
 /**
  * Membuka modal kelola kategori dan memuat datanya
  */
@@ -1292,6 +1294,8 @@ function loadCategories() {
         }
 
         const cats = data.categories || [];
+        currentScheduleCategories = cats;
+
         if (cats.length === 0) {
             container.innerHTML = '<div class="p-3 text-center text-muted">Belum ada kategori.</div>';
             return;
@@ -1302,14 +1306,14 @@ function loadCategories() {
             const isSystem = parseInt(c.is_system) === 1;
             const systemBadge = isSystem ? '<span class="badge bg-light text-muted border ms-1" style="font-size:0.65rem;">Sistem</span>' : '';
             const actionBtns = isSystem ? 
-                `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="editCategory(${c.id}, '${escapeHtml(c.name)}', '${escapeHtml(c.slug)}', true)" title="Ubah Nama">
+                `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="editCategory(${c.id})" title="Ubah Nama">
                     <i class="bi bi-pencil"></i>
                 </button>` :
                 `<div class="btn-group btn-group-sm">
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="editCategory(${c.id}, '${escapeHtml(c.name)}', '${escapeHtml(c.slug)}', false)" title="Edit">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="editCategory(${c.id})" title="Edit">
                         <i class="bi bi-pencil"></i>
                     </button>
-                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteCategory(${c.id}, '${escapeHtml(c.name)}')" title="Hapus">
+                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteCategory(${c.id})" title="Hapus">
                         <i class="bi bi-trash"></i>
                     </button>
                 </div>`;
@@ -1347,13 +1351,16 @@ function resetCategoryForm() {
 /**
  * Mengisi form dengan data kategori yang ingin diedit
  */
-function editCategory(id, name, slug, isSystem) {
-    document.getElementById('inpCatId').value = id;
-    document.getElementById('inpCatName').value = name;
+function editCategory(id) {
+    const c = currentScheduleCategories.find(item => item.id == id);
+    if (!c) return;
+
+    document.getElementById('inpCatId').value = c.id;
+    document.getElementById('inpCatName').value = c.name;
     const slugInp = document.getElementById('inpCatSlug');
-    slugInp.value = slug;
+    slugInp.value = c.slug;
     // Jika kategori sistem, jangan ubah slug-nya agar tidak merusak relasi
-    slugInp.disabled = isSystem;
+    slugInp.disabled = (parseInt(c.is_system) === 1);
     document.getElementById('catFormTitle').innerHTML = '<i class="bi bi-pencil me-1"></i> Edit Kategori';
     document.getElementById('btnSubmitCat').innerHTML = '<i class="bi bi-check-lg me-1"></i> Perbarui';
     document.getElementById('btnCancelEditCat').classList.remove('d-none');
@@ -1402,7 +1409,10 @@ function saveCategory(e) {
 /**
  * Menghapus kategori
  */
-function deleteCategory(id, name) {
+function deleteCategory(id) {
+    const c = currentScheduleCategories.find(item => item.id == id);
+    const name = c ? c.name : 'ini';
+
     if (!confirm(`Hapus kategori "${name}"? Jadwal yang menggunakan kategori ini akan otomatis dialihkan ke kategori "Reguler".`)) {
         return;
     }
@@ -1520,6 +1530,16 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
+// Event listener otomatis saat modal kategori dibuka
+document.addEventListener('DOMContentLoaded', function() {
+    const catModalEl = document.getElementById('categoryModal');
+    if (catModalEl) {
+        catModalEl.addEventListener('show.bs.modal', function() {
+            resetCategoryForm();
+            loadCategories();
+        });
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

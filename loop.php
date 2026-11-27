@@ -28,146 +28,155 @@ try {
     $variables = $db->query("SELECT * FROM audio_variables ORDER BY var_name ASC")->fetchAll();
 } catch (Exception $e) {}
 
-// Ambil daftar jadwal loop
-$loop_list = $db->query("SELECT * FROM loop_schedules ORDER BY id DESC")->fetchAll();
-
-/**
- * Format teks hari aktif
- */
-function format_loop_days($days) {
-    if ($days === 'all') return 'Setiap Hari';
-    $names = [1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'];
-    $parts = explode(',', $days);
-    $arr = [];
-    foreach ($parts as $p) {
-        $p = (int)$p;
-        if (isset($names[$p])) $arr[] = $names[$p];
-    }
-    return empty($arr) ? 'Tidak aktif' : implode(', ', $arr);
+// Filter Jenis Loop (Semua, Setiap Jam, Interval Berkala)
+$filter_type = $_GET['type'] ?? 'all';
+if ($filter_type !== 'all' && in_array($filter_type, ['hourly_minute', 'interval'])) {
+    $stmt = $db->prepare("SELECT * FROM loop_schedules WHERE loop_type = ? ORDER BY id DESC");
+    $stmt->execute([$filter_type]);
+    $loop_list = $stmt->fetchAll();
+} else {
+    $loop_list = $db->query("SELECT * FROM loop_schedules ORDER BY id DESC")->fetchAll();
+    $filter_type = 'all';
 }
 
-/**
- * Format deskripsi pola pengulangan
- */
-function format_loop_rule($type, $val, $start, $end) {
-    $rangeText = " ({$start} - {$end})";
-    if ($type === 'hourly_minute') {
-        $mStr = sprintf('%02d', $val);
-        return "Setiap jam pada menit :{$mStr}{$rangeText}";
-    } else {
-        return "Setiap interval {$val} menit{$rangeText}";
-    }
-}
+$days_map = [
+    1 => 'Sen',
+    2 => 'Sel',
+    3 => 'Rab',
+    4 => 'Kam',
+    5 => 'Jum',
+    6 => 'Sab',
+    7 => 'Min'
+];
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h5 class="fw-bold mb-0">Alarm Loop (Berulang & Interval)</h5>
-        <span class="text-secondary small">Alarm berkala otomatis tanpa perlu membuat puluhan jadwal manual</span>
+        <h5 class="fw-bold mb-0">Manajemen Alarm Loop</h5>
+        <span class="text-secondary small">Alarm berulang (tiap jam pada menit tertentu atau interval berkala)</span>
     </div>
-    <button type="button" class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="openCreateLoopModal()">
-        <i class="bi bi-plus-lg"></i>
-        <span>Tambah Loop</span>
-    </button>
+    <div class="d-flex flex-wrap gap-1">
+        <button type="button" class="btn btn-primary btn-sm" onclick="openCreateLoopModal()">
+            <i class="bi bi-plus-lg me-1"></i> Tambah Alarm Loop
+        </button>
+    </div>
 </div>
 
-<!-- Info Alert Ringkas -->
-<div class="alert alert-light border small py-2 px-3 mb-3 d-flex align-items-center gap-2">
-    <i class="bi bi-info-circle text-primary fs-5"></i>
-    <div>
-        <strong>Pintasan Cerdas:</strong> Cocok untuk alarm minum air (misal tiap menit :15 jam 05:00 - 21:00) atau balas chat (tiap interval 30m). Jika ada alarm yang jatuh pada waktu bersamaan, sistem otomatis mengantrekannya dengan <strong>jeda 5 detik</strong>.
-    </div>
+<!-- Filter Jenis Loop Dinamis -->
+<div class="d-flex gap-1 overflow-auto pb-2 mb-3">
+    <a href="loop.php?type=all" class="btn btn-sm <?= $filter_type === 'all' ? 'btn-dark' : 'btn-light border' ?>">Semua</a>
+    <a href="loop.php?type=hourly_minute" class="btn btn-sm <?= $filter_type === 'hourly_minute' ? 'btn-dark' : 'btn-light border' ?>">Setiap Jam</a>
+    <a href="loop.php?type=interval" class="btn btn-sm <?= $filter_type === 'interval' ? 'btn-dark' : 'btn-light border' ?>">Interval Berkala</a>
 </div>
 
 <!-- Daftar Alarm Loop -->
 <?php if (empty($loop_list)): ?>
-    <div class="card bg-white text-center py-5">
-        <div class="card-body">
-            <i class="bi bi-arrow-repeat text-muted fs-1 d-block mb-2"></i>
-            <h6 class="fw-bold text-dark mb-1">Belum Ada Alarm Loop</h6>
-            <p class="text-muted small mb-3">Buat alarm interval atau alarm menit tertentu setiap jam dengan mudah.</p>
-            <button type="button" class="btn btn-outline-primary btn-sm" onclick="openCreateLoopModal()">
-                <i class="bi bi-plus-lg me-1"></i> Buat Alarm Loop Pertama
+    <div class="card p-4 text-center text-muted bg-white">
+        <i class="bi bi-arrow-repeat fs-1 mb-2"></i>
+        Belum ada jadwal alarm loop pada pilihan ini.
+        <div class="mt-2">
+            <button class="btn btn-sm btn-outline-primary" onclick="openCreateLoopModal()">
+                <i class="bi bi-plus-lg me-1"></i> Buat Alarm Loop Baru
             </button>
         </div>
     </div>
 <?php else: ?>
-    <div class="row g-3">
-        <?php foreach ($loop_list as $lp): 
-            $isActive = (int)$lp['is_active'];
-            $ruleDesc = format_loop_rule($lp['loop_type'], $lp['minute_value'], $lp['start_time'], $lp['end_time']);
-            $daysDesc = format_loop_days($lp['days']);
-        ?>
-            <div class="col-12 col-md-6" id="loop-card-<?= $lp['id'] ?>">
-                <div class="card bg-white h-100 border-<?= $isActive ? 'light' : 'secondary border-opacity-25' ?> shadow-sm">
-                    <div class="card-body p-3 d-flex flex-column justify-content-between">
-                        <div>
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <div>
-                                    <h6 class="fw-bold mb-1 text-<?= $isActive ? 'dark' : 'muted' ?>">
-                                        <?= htmlspecialchars($lp['name']) ?>
-                                    </h6>
-                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 small" style="font-size: 0.7rem;">
-                                        <i class="bi bi-arrow-repeat me-1"></i>
-                                        <?= ($lp['loop_type'] === 'hourly_minute') ? 'Menit Tertentu / Jam' : 'Interval Berkala' ?>
+    <div class="card bg-white">
+        <div class="list-group list-group-flush">
+            <?php foreach ($loop_list as $lp): 
+                $isActive = (int)$lp['is_active'];
+                $active_days = ($lp['days'] === 'all') ? ['1','2','3','4','5','6','7','all'] : explode(',', $lp['days']);
+
+                $playSeq = [];
+                if (!empty($lp['audio_intro'])) $playSeq[] = $lp['audio_intro'];
+                $playSeq[] = $lp['audio_file'];
+                if (!empty($lp['audio_outro'])) $playSeq[] = $lp['audio_outro'];
+                $seqStr = implode('|', $playSeq);
+
+                $isHourly = ($lp['loop_type'] === 'hourly_minute');
+                $indicatorText = $isHourly ? (':' . sprintf('%02d', $lp['minute_value'])) : ($lp['minute_value'] . 'm');
+                $typeBadge = $isHourly ? ('Menit :' . sprintf('%02d', $lp['minute_value'])) : ('Tiap ' . (int)$lp['minute_value'] . ' Menit');
+            ?>
+                <div class="list-group-item p-3" id="loop-row-<?= $lp['id'] ?>">
+                    <!-- Baris Atas: Indikator, Nama, Badges, & Switch -->
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fs-4 fw-bold font-monospace text-primary" style="min-width: 50px;"><?= htmlspecialchars($indicatorText) ?></span>
+                            <div>
+                                <div class="d-flex align-items-center gap-1 flex-wrap">
+                                    <span class="fw-semibold text-dark"><?= htmlspecialchars($lp['name']) ?></span>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.65rem;">
+                                        <i class="bi bi-arrow-repeat me-1"></i><?= $typeBadge ?>
                                     </span>
                                 </div>
-                                <div class="form-check form-switch m-0">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="sw-loop-<?= $lp['id'] ?>" <?= $isActive ? 'checked' : '' ?> onchange="toggleLoopStatus(<?= $lp['id'] ?>)">
-                                </div>
-                            </div>
-
-                            <div class="p-2 border rounded bg-light mb-2">
-                                <div class="small fw-semibold text-dark mb-1">
-                                    <i class="bi bi-clock-history me-1 text-primary"></i> <?= htmlspecialchars($ruleDesc) ?>
-                                </div>
-                                <div class="small text-muted" style="font-size: 0.75rem;">
-                                    <i class="bi bi-calendar3 me-1"></i> <?= htmlspecialchars($daysDesc) ?>
-                                </div>
-                            </div>
-
-                            <div class="small text-truncate text-secondary mb-3">
-                                <i class="bi bi-music-note-beamed me-1"></i>
-                                Audio:
-                                <?php if (!empty($lp['audio_intro'])): ?>
-                                    <span class="badge bg-light text-dark border me-1" title="Audio Pembuka">Intro: <?= htmlspecialchars($lp['audio_intro']) ?></span>
-                                <?php endif; ?>
-                                <strong><?= htmlspecialchars($lp['audio_file']) ?></strong>
-                                <?php if (!empty($lp['audio_outro'])): ?>
-                                    <span class="badge bg-light text-dark border ms-1" title="Audio Penutup">Outro: <?= htmlspecialchars($lp['audio_outro']) ?></span>
-                                <?php endif; ?>
+                                <span class="badge bg-light text-secondary border font-monospace" style="font-size: 0.65rem;">
+                                    <i class="bi bi-clock me-1"></i><?= htmlspecialchars($lp['start_time']) ?> - <?= htmlspecialchars($lp['end_time']) ?>
+                                </span>
                             </div>
                         </div>
 
-                        <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                            <div class="d-flex gap-1">
-                                <?php
-                                $playSeq = [];
-                                if (!empty($lp['audio_intro'])) $playSeq[] = $lp['audio_intro'];
-                                $playSeq[] = $lp['audio_file'];
-                                if (!empty($lp['audio_outro'])) $playSeq[] = $lp['audio_outro'];
-                                $seqStr = implode('|', $playSeq);
-                                ?>
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="playBrowserAudioSequence('<?= htmlspecialchars($seqStr) ?>', this)" title="Dengar di HP">
-                                    <i class="bi bi-play-circle"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" onclick="testStbAudio('<?= htmlspecialchars($seqStr) ?>', 'Tes Loop: <?= htmlspecialchars($lp['name']) ?>')" title="Tes di Speaker STB">
-                                    <i class="bi bi-speaker"></i>
-                                </button>
-                            </div>
-                            <div class="d-flex gap-1">
-                                <button type="button" class="btn btn-sm btn-outline-dark py-1 px-2" onclick="openEditLoopModal(<?= $lp['id'] ?>)" title="Edit">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" onclick="deleteLoop(<?= $lp['id'] ?>, '<?= htmlspecialchars($lp['name']) ?>')" title="Hapus">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
+                        <!-- Switch Toggle Aktif/Nonaktif -->
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" <?= $isActive ? 'checked' : '' ?> onchange="toggleLoopStatus(<?= $lp['id'] ?>)">
+                        </div>
+                    </div>
+
+                    <!-- Baris Tengah: Rangkaian Audio -->
+                    <div class="bg-light p-2 rounded mb-2 small text-secondary">
+                        <div class="d-flex flex-wrap align-items-center gap-1 font-monospace" style="font-size: 0.75rem;">
+                            <i class="bi bi-music-note-beamed text-muted me-1"></i>
+                            <?php if (!empty($lp['audio_intro'])): ?>
+                                <span class="text-dark" title="Audio Pembuka">
+                                    <?= htmlspecialchars($lp['audio_intro']) ?>
+                                </span>
+                                <i class="bi bi-arrow-right text-muted mx-1"></i>
+                            <?php endif; ?>
+
+                            <span class="text-primary fw-semibold" title="Audio Utama">
+                                <?= htmlspecialchars($lp['audio_file']) ?>
+                            </span>
+
+                            <?php if (!empty($lp['audio_outro'])): ?>
+                                <i class="bi bi-arrow-right text-muted mx-1"></i>
+                                <span class="text-dark" title="Audio Penutup">
+                                    <?= htmlspecialchars($lp['audio_outro']) ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <!-- Baris Bawah: Hari Aktif Badges (Kiri) & Tombol Aksi (Kanan) -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 text-secondary small pt-1 border-top">
+                        <!-- Hari Aktif Badges -->
+                        <div class="d-flex gap-1">
+                            <?php foreach ($days_map as $num => $label): 
+                                $is_day_on = in_array((string)$num, $active_days) || in_array('all', $active_days);
+                            ?>
+                                <span class="badge <?= $is_day_on ? 'bg-primary' : 'bg-light text-muted border' ?>" style="font-size: 0.65rem; padding: 3px 5px;">
+                                    <?= $label ?>
+                                </span>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <!-- Aksi Tombol -->
+                        <div class="d-flex gap-1 ms-auto">
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="playBrowserAudioSequence('<?= htmlspecialchars($seqStr) ?>', this)" title="Dengar di HP">
+                                <i class="bi bi-play-circle me-1"></i> Dengar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="testStbAudio('<?= htmlspecialchars($seqStr) ?>', 'Tes Loop: <?= htmlspecialchars(addslashes($lp['name'])) ?>')" title="Tes di Speaker STB">
+                                <i class="bi bi-speaker me-1"></i> Tes Speaker
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light border py-0 px-2" onclick="openEditLoopModal(<?= $lp['id'] ?>)" title="Edit">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteLoop(<?= $lp['id'] ?>, '<?= htmlspecialchars(addslashes($lp['name'])) ?>')" title="Hapus">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
-            </div>
-        <?php endforeach; ?>
+            <?php endforeach; ?>
+        </div>
     </div>
 <?php endif; ?>
 
@@ -548,7 +557,7 @@ function deleteLoop(id, name) {
     .then(data => {
         showToast(data.message, data.success);
         if (data.success) {
-            const card = document.getElementById('loop-card-' + id);
+            const card = document.getElementById('loop-row-' + id) || document.getElementById('loop-card-' + id);
             if (card) card.remove();
         }
     })

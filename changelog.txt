@@ -1,3 +1,14 @@
+[2026-11-27] Redesain UI Tab Loop & Perbaikan Bug Modal Kelola Kategori
+- Merombak tampilan halaman `loop.php` agar selaras dan identik dengan tab Jadwal (`schedules.php`):
+  * Mengganti layout grid kartu dengan layout `card` + `list-group-flush` yang rapi dan terstruktur.
+  * Menampilkan indikator angka waktu/interval besar bermonospace di sisi kiri (contoh: `:15` untuk menit jam atau `30m` untuk interval).
+  * Menyediakan pill filter kategori loop di bagian atas: "Semua", "Setiap Jam", dan "Interval Berkala".
+  * Mengadopsi baris rangkaian audio horizontal (Intro -> Utama -> Outro) persis seperti pada tab Jadwal.
+  * Menampilkan baris bawah berisi badge status hari aktif (Sen s/d Min) di kiri dan tombol aksi cepat (Dengar di HP, Tes Speaker STB, Edit, Hapus) di kanan.
+- Memperbaiki bug pada fitur 'Kelola Kategori' di `schedules.php`:
+  * Mengganti pemanggilan modal dari `data-bs-toggle="modal"` ke fungsi `openCategoryModal()` dan menambahkan event listener `show.bs.modal` pada modal `#categoryModal` sehingga daftar kategori selalu dimuat otomatis.
+  * Mengamankan pemanggilan `editCategory(id)` dan `deleteCategory(id)` dengan menyimpan array kategori di client side untuk mencegah issue escaping karakter string.
+
 [2026-11-27] Fitur Dukungan Audio Intro & Outro pada Tab 'Loop'
 - Menambahkan kolom `audio_intro` dan `audio_outro` pada tabel `loop_schedules` (`init_db.php` & migrasi `database/bell.db`).
 - Memperbarui API `api/loop_action.php` untuk menyimpan, mengedit, dan memuat field `audio_intro` dan `audio_outro`.
