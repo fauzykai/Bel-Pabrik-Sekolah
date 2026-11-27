@@ -1,3 +1,25 @@
+[2026-11-27] Penambahan Tab & Pengaturan JWS (Jam Waktu Sholat Audio)
+- Menambahkan tab dan halaman baru `jws.php` khusus alarm sholat (Audio Only) mengadaptasi menu nomor 5, 6, 7, 8, 9, 10 dari JWS LCD:
+  * Menu 05: Durasi & Kontrol Per-Sholat Fardhu (Checkbox toggle Tahrim, Adzan, Notif, 30m, Iqomah, serta input durasi menit hitung mundur dan kontrol senyap sementara jadwal terdekat/hari ini).
+  * Menu 06: Audio Adzan (Toggle otomatis, tipe bawaan MP3/custom/upload, pengaturan volume, dan tombol uji suara).
+  * Menu 07: Audio Tahrim (Menjelang Adzan) (Toggle otomatis, tipe bawaan/custom/upload, input durasi detik, volume, dan tombol uji suara).
+  * Menu 08: Audio Iqomah (Tipe bawaan/custom/upload, volume, dan tombol uji suara).
+  * Menu 09: Audio Notifikasi & Jeda Transisi (Chime bell antar fase, jeda detik, volume, dan tombol uji suara).
+  * Menu 10: Audio Pengingat 30 Menit Adzan (Pengingat sholat setelah 30 menit adzan berlalu, volume, dan tombol uji suara).
+  * Master & Multiplier Volume JWS (Master volume dan volume per waktu sholat Subuh, Dzuhur, Ashar, Maghrib, Isya).
+- Membuat helper `includes/jws_helper.php` untuk memuat, menyimpan, dan mengevaluasi status senyap/waktu sholat.
+- Mengintegrasikan pemutaran otomatis siklus sholat JWS (Tahrim -> Adzan -> Iqomah -> Pengingat 30m) ke dalam service background daemon `service/scheduler.php`.
+- Menambahkan endpoint aksi JWS di `api/system_action.php` (`save_jws_settings`, `test_jws_audio`, `get_jws_silence`, `toggle_jws_silence_next`, `toggle_jws_silence_today`).
+- Memperbarui navigasi top bar `includes/header.php` dan mobile bottom navigation `includes/footer.php` dengan link tab 'JWS'.
+
+[2026-11-18] Instalasi & Deployment Sistem Bel ke STB Baru (192.168.0.53)
+- Menginstal dependensi lengkap di STB `192.168.0.53` (Ubuntu 24.04 noble): Apache2, PHP 8.3, php-sqlite3, php-zip, sqlite3, mpg123, alsa-utils, curl, zip, unzip.
+- Menyalin seluruh file aplikasi Bel ke `/var/www/html/alarm/` dan menginisialisasi database SQLite (`bell.db`) baru.
+- Mengonfigurasi web server Apache2 (mod_rewrite, AllowOverride All) dan .htaccess RewriteBase untuk endpoint direct `/alarm/stop`.
+- Mengonfigurasi `/etc/sudoers.d/alarm-bell` dengan hak NOPASSWD untuk `www-data` (`killall`, `pkill`, `amixer`, `timedatectl`, `nmcli`, dll.).
+- Mendaftarkan dan mengaktifkan background daemon systemd `alarm-bell.service` (`Active: active (running)`).
+- Mengatur zona waktu sistem STB ke `Asia/Jakarta (WIB)`.
+
 [2026-11-17] Perbaikan Hak Akses Sudoers & Tombol Stop Audio di STB Linux
 - Menambahkan izin `/usr/bin/killall` dan `/usr/bin/pkill` pada file `/etc/sudoers.d/alarm-bell` di STB Linux sehingga user `www-data` (Apache/PHP) dapat membunuh proses audio Linux (`mpg123`, `aplay`, `mpv`) yang dijalankan oleh daemon scheduler `root`.
 - Memperbaiki fungsi JavaScript `stopAudioNow()` di `includes/footer.php` agar mampu mendeteksi dan menghentikan audio preview browser lokal baik pada `#browserAudioPreview` maupun `#browserAudioPlayer` (halaman kelola audio).

@@ -16,6 +16,7 @@ if (php_sapi_name() !== 'cli') {
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/system.php';
 require_once __DIR__ . '/../includes/prayer.php';
+require_once __DIR__ . '/../includes/jws_helper.php';
 
 echo "====================================================\n";
 echo "   SISTEM BEL OTOMATIS STB - SCHEDULER DAEMON     \n";
@@ -231,6 +232,135 @@ function process_scheduled_bells($db, $current_time, $current_day) {
     }
 }
 
+/**
+ * State tracking untuk audio JWS agar tiap event hanya berbunyi sekali per hari
+ */
+$jws_played_events = [];
+$jws_active_date = '';
+
+/**
+ * Memeriksa dan memutar audio siklus JWS (Tahrim, Adzan, Iqomah, Notifikasi, Pengingat 30m)
+ *
+ * @param PDO $db Objek koneksi database
+ * @param string $current_time Waktu format 'HH:MM'
+ * @param string $current_date Tanggal format 'Y-m-d'
+ */
+function process_jws_audio($db, $current_time, $current_date) {
+    global $jws_played_events, $jws_active_date;
+
+    // Reset rekaman pemicu setiap hari baru
+    if ($current_date !== $jws_active_date) {
+        $jws_active_date = $current_date;
+        $jws_played_events = [];
+    }
+
+    // Cek Silent Mode global
+    $silent_status = get_silent_mode_status();
+    if ($silent_status['is_silent']) {
+        return;
+    }
+
+    $jws_config = load_jws_config();
+    $silence_jws = get_jws_silence_status();
+
+    // Hitung waktu sholat hari ini
+    $schedule = get_jws_fardhu_schedule();
+    $nowParts = explode(':', $current_time);
+    $currentMinute = ((int)$nowParts[0]) * 60 + (int)$nowParts[1];
+
+    $fardhuList = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+
+    foreach ($fardhuList as $pk) {
+        // Cek apakah sholat ini sedang dibisukan (senyap)
+        if (in_array($pk, $silence_jws['muted_prayers'], true)) {
+            continue;
+        }
+
+        $fardhuCfg = $jws_config['fardhu'][$pk] ?? [];
+        $prayerMin = $schedule['minutes'][$pk] ?? null;
+        if ($prayerMin === null) {
+            continue;
+        }
+
+        $durasiTahrim = max(1, (int)($fardhuCfg['durasi_tahrim'] ?? 10));
+        $durasiAdzan = max(1, (int)($fardhuCfg['durasi_adzan'] ?? 3));
+        $durasiIqamah = max(1, (int)($fardhuCfg['durasi_iqamah'] ?? 10));
+
+        $tahrimMin = $prayerMin - $durasiTahrim;
+        $adzanMin = $prayerMin;
+        $iqomahMin = $prayerMin + $durasiAdzan + $durasiIqamah;
+        $pengingatMin = $prayerMin + 30;
+
+        // 1. Audio Tahrim (Menjelang Adzan)
+        if (!empty($fardhuCfg['enable_tahrim']) && !empty($jws_config['tahrim']['putar_otomatis'])) {
+            $evtKey = "{$current_date}_{$pk}_tahrim";
+            if ($currentMinute === $tahrimMin && empty($jws_played_events[$evtKey])) {
+                $jws_played_events[$evtKey] = true;
+                echo "[JWS] Pemicu Audio Tahrim Menjelang {$pk}...\n";
+
+                // Mainkan notifikasi transisi terlebih dahulu jika aktif
+                if (!empty($fardhuCfg['enable_notifikasi']) && !empty($jws_config['notifikasi']['putar_otomatis'])) {
+                    $notifFile = resolve_jws_audio_file('notifikasi', $jws_config);
+                    play_audio_file($notifFile);
+                    $jeda = max(0, min(10, (int)($jws_config['notifikasi']['jeda_transisi_detik'] ?? 2)));
+                    if ($jeda > 0) sleep($jeda);
+                }
+
+                $tahrimFile = resolve_jws_audio_file('tahrim', $jws_config);
+                play_audio_file($tahrimFile);
+                log_bell_play(null, "JWS Tahrim " . ucfirst($pk), $tahrimFile, 'schedule');
+            }
+        }
+
+        // 2. Audio Adzan
+        if (!empty($fardhuCfg['enable_adzan']) && !empty($jws_config['adzan']['putar_otomatis'])) {
+            $evtKey = "{$current_date}_{$pk}_adzan";
+            if ($currentMinute === $adzanMin && empty($jws_played_events[$evtKey])) {
+                $jws_played_events[$evtKey] = true;
+                echo "[JWS] Pemicu Audio Adzan {$pk}...\n";
+
+                // Notifikasi transisi adzan
+                if (!empty($fardhuCfg['enable_notifikasi']) && !empty($jws_config['notifikasi']['putar_otomatis'])) {
+                    $notifFile = resolve_jws_audio_file('notifikasi', $jws_config);
+                    play_audio_file($notifFile);
+                    $jeda = max(0, min(10, (int)($jws_config['notifikasi']['jeda_transisi_detik'] ?? 2)));
+                    if ($jeda > 0) sleep($jeda);
+                }
+
+                $adzanFile = resolve_jws_audio_file('adzan', $jws_config);
+                play_audio_file($adzanFile);
+                log_bell_play(null, "JWS Adzan " . ucfirst($pk), $adzanFile, 'schedule');
+            }
+        }
+
+        // 3. Audio Iqomah
+        if (!empty($fardhuCfg['enable_iqomah'])) {
+            $evtKey = "{$current_date}_{$pk}_iqomah";
+            if ($currentMinute === $iqomahMin && empty($jws_played_events[$evtKey])) {
+                $jws_played_events[$evtKey] = true;
+                echo "[JWS] Pemicu Audio Iqomah {$pk}...\n";
+
+                $iqomahFile = resolve_jws_audio_file('iqomah', $jws_config);
+                play_audio_file($iqomahFile);
+                log_bell_play(null, "JWS Iqomah " . ucfirst($pk), $iqomahFile, 'schedule');
+            }
+        }
+
+        // 4. Audio Pengingat 30 Menit Adzan
+        if (!empty($fardhuCfg['enable_pengingat_30m']) && !empty($jws_config['pengingat_30m']['putar_otomatis'])) {
+            $evtKey = "{$current_date}_{$pk}_pengingat30m";
+            if ($currentMinute === $pengingatMin && empty($jws_played_events[$evtKey])) {
+                $jws_played_events[$evtKey] = true;
+                echo "[JWS] Pemicu Audio Pengingat 30m Pasca Adzan {$pk}...\n";
+
+                $pengingatFile = resolve_jws_audio_file('pengingat_30m', $jws_config);
+                play_audio_file($pengingatFile);
+                log_bell_play(null, "JWS Pengingat 30m " . ucfirst($pk), $pengingatFile, 'schedule');
+            }
+        }
+    }
+}
+
 // Loop Utama Daemon
 while (true) {
     // 1. Tulis detak jantung (heartbeat)
@@ -260,6 +390,7 @@ while (true) {
     if ($current_minute !== $last_checked_minute) {
         $last_checked_minute = $current_minute;
         process_scheduled_bells($db, $current_minute, $current_day);
+        process_jws_audio($db, $current_minute, $current_date);
     }
 
     // Istirahat 1 detik sebelum loop berikutnya (sangat hemat CPU)

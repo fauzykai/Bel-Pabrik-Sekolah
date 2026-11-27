@@ -134,6 +134,12 @@ $silent_info = get_silent_mode_status();
 
         <!-- Status Badges & Quick Action -->
         <div class="d-flex align-items-center gap-2 ms-auto">
+            <!-- Link Tab JWS (Jam Sholat) -->
+            <a href="jws.php" class="btn btn-sm <?= ($current_page === 'jws.php') ? 'btn-primary' : 'btn-outline-light' ?> py-0 px-2 d-flex align-items-center gap-1 shadow-sm" style="font-size: 0.75rem;" title="Pengaturan Alarm Jam Sholat (JWS)">
+                <i class="bi bi-moon-stars"></i>
+                <span class="d-none d-sm-inline">JWS</span>
+            </a>
+
             <!-- Tombol Darurat Stop Audio Now -->
             <button type="button" class="btn btn-sm btn-danger py-0 px-2 d-flex align-items-center gap-1 shadow-sm fw-semibold" style="font-size: 0.75rem;" onclick="stopAudioNow()" title="Hentikan Seketika Semua Audio Bel yang Sedang Berbunyi">
                 <i class="bi bi-stop-circle-fill"></i>

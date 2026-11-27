@@ -16,6 +16,10 @@
         <i class="bi bi-calendar3"></i>
         <span>Jadwal</span>
     </a>
+    <a href="jws.php" class="<?= $current_page === 'jws.php' ? 'active' : '' ?>">
+        <i class="bi bi-moon-stars"></i>
+        <span>JWS</span>
+    </a>
     <a href="iot.php" class="<?= $current_page === 'iot.php' ? 'active' : '' ?>">
         <i class="bi bi-bell-fill"></i>
         <span>Bel IoT</span>

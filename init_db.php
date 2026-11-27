@@ -198,6 +198,7 @@ try {
         ['utama', 1],
         ['intro outro', 1],
         ['kurir', 1],
+        ['sholat', 1],
         ['pengumuman', 0],
         ['lainnya', 0]
     ];
