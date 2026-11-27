@@ -56,7 +56,9 @@ try {
             $start_time = trim($_POST['start_time'] ?? '05:00');
             $end_time = trim($_POST['end_time'] ?? '21:00');
             $days = $_POST['days'] ?? [];
+            $audio_intro = trim($_POST['audio_intro'] ?? '');
             $audio_file = trim($_POST['audio_file'] ?? '');
+            $audio_outro = trim($_POST['audio_outro'] ?? '');
 
             // Validasi Input
             if (empty($name)) {
@@ -108,7 +110,9 @@ try {
                                         start_time = ?, 
                                         end_time = ?, 
                                         days = ?, 
-                                        audio_file = ? 
+                                        audio_intro = ?,
+                                        audio_file = ?, 
+                                        audio_outro = ?
                                       WHERE id = ?");
                 $stmt->execute([
                     $name,
@@ -117,15 +121,17 @@ try {
                     $start_time,
                     $end_time,
                     $days_str,
+                    $audio_intro,
                     $audio_file,
+                    $audio_outro,
                     $id
                 ]);
                 $msg = 'Alarm loop berhasil diperbarui';
             } else {
                 // Insert Baru
                 $stmt = $db->prepare("INSERT INTO loop_schedules 
-                                        (name, loop_type, minute_value, start_time, end_time, days, audio_file, is_active) 
-                                      VALUES (?, ?, ?, ?, ?, ?, ?, 1)");
+                                        (name, loop_type, minute_value, start_time, end_time, days, audio_intro, audio_file, audio_outro, is_active) 
+                                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)");
                 $stmt->execute([
                     $name,
                     $loop_type,
@@ -133,7 +139,9 @@ try {
                     $start_time,
                     $end_time,
                     $days_str,
-                    $audio_file
+                    $audio_intro,
+                    $audio_file,
+                    $audio_outro
                 ]);
                 $msg = 'Alarm loop baru berhasil ditambahkan';
                 $id = (int)$db->lastInsertId();

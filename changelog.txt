@@ -1,3 +1,16 @@
+[2026-11-27] Fitur Dukungan Audio Intro & Outro pada Tab 'Loop'
+- Menambahkan kolom `audio_intro` dan `audio_outro` pada tabel `loop_schedules` (`init_db.php` & migrasi `database/bell.db`).
+- Memperbarui API `api/loop_action.php` untuk menyimpan, mengedit, dan memuat field `audio_intro` dan `audio_outro`.
+- Memperbarui antarmuka pengguna `loop.php`:
+  * Menambahkan pilihan dropdown Audio Intro (opsional), Audio Utama (wajib), dan Audio Outro (opsional) pada modal tambah/edit alarm loop, lengkap dengan tombol preview tes dengar per audio.
+  * Menampilkan badge intro dan outro pada kartu alarm loop yang terpasang.
+  * Mengimplementasikan pemutar audio sekuensial `playBrowserAudioSequence()` di browser HP/laptop untuk mendengarkan rangkaian lengkap: Intro -> Utama -> Outro dengan jeda transisi halus.
+  * Mengirim parameter urutan `intro|utama|outro` ke speaker STB saat tombol 'Tes di Speaker STB' ditekan.
+- Memperbarui daemon `service/scheduler.php` (`process_loop_schedules`):
+  * Memainkan rangkaian audio berurutan: Intro -> jeda 300ms -> Audio Utama -> jeda 300ms -> Outro.
+  * Mengecek tombol stop darurat (`is_stop_requested()`) sebelum setiap audio dalam rangkaian diputar.
+  * Mempertahankan jeda antrean 5 detik antar jadwal jika terjadi benturan jadwal loop secara bersamaan.
+
 [2026-11-27] Fitur Tab Baru 'Loop' (Alarm Berulang & Interval Cerdas)
 - Menambahkan tabel database baru `loop_schedules` pada SQLite (`bell.db` & `init_db.php`) untuk alarm berulang:
   * Mendukung 2 mode loop:

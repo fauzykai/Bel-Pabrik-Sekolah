@@ -75,10 +75,22 @@ try {
         start_time TEXT NOT NULL,            -- Jam mulai rentang aktif, misal '05:00'
         end_time TEXT NOT NULL,              -- Jam selesai rentang aktif, misal '21:00'
         days TEXT NOT NULL,                  -- '1,2,3,4,5,6,7' atau 'all'
+        audio_intro TEXT DEFAULT '',         -- File audio pembuka (opsional)
         audio_file TEXT NOT NULL,            -- File audio fisik atau variabel misal 'VAR:NOTIF'
+        audio_outro TEXT DEFAULT '',         -- File audio penutup (opsional)
         is_active INTEGER DEFAULT 1,         -- 1 = Aktif, 0 = Nonaktif
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )");
+
+    // Migrasi otomatis jika tabel loop_schedules sudah ada sebelumnya
+    $cols_loop = $db->query("PRAGMA table_info(loop_schedules)")->fetchAll(PDO::FETCH_ASSOC);
+    $col_loop_names = array_column($cols_loop, 'name');
+    if (!in_array('audio_intro', $col_loop_names)) {
+        $db->exec("ALTER TABLE loop_schedules ADD COLUMN audio_intro TEXT DEFAULT ''");
+    }
+    if (!in_array('audio_outro', $col_loop_names)) {
+        $db->exec("ALTER TABLE loop_schedules ADD COLUMN audio_outro TEXT DEFAULT ''");
+    }
 
     // 3. Tabel Pemetaan Tombol IoT (ESP 12 Tombol)
     $db->exec("CREATE TABLE IF NOT EXISTS iot_buttons (

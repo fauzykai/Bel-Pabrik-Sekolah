@@ -470,11 +470,57 @@ function process_loop_schedules($db, $current_time, $current_day) {
             }
 
             echo "[LOOP] Menjalankan alarm loop: '{$lp['name']}' ({$current_time})\n";
-            play_audio_file($lp['audio_file']);
-            log_bell_play(null, "Loop: " . $lp['name'], $lp['audio_file'], 'loop');
+
+            $aborted = false;
+
+            // 1. Audio Intro (jika disetel)
+            if (!empty($lp['audio_intro'])) {
+                if (is_stop_requested()) {
+                    $aborted = true;
+                } else {
+                    echo "[LOOP INTRO] ";
+                    if (!play_audio_file($lp['audio_intro'])) {
+                        $aborted = true;
+                    } else {
+                        usleep(300000); // jeda 300ms
+                    }
+                }
+            }
+
+            // 2. Audio Utama
+            if (!$aborted && !empty($lp['audio_file'])) {
+                if (is_stop_requested()) {
+                    $aborted = true;
+                } else {
+                    echo "[LOOP UTAMA] ";
+                    if (!play_audio_file($lp['audio_file'])) {
+                        $aborted = true;
+                    } else {
+                        usleep(300000); // jeda 300ms
+                    }
+                }
+            }
+
+            // 3. Audio Outro (jika disetel)
+            if (!$aborted && !empty($lp['audio_outro'])) {
+                if (is_stop_requested()) {
+                    $aborted = true;
+                } else {
+                    echo "[LOOP OUTRO] ";
+                    if (!play_audio_file($lp['audio_outro'])) {
+                        $aborted = true;
+                    }
+                }
+            }
+
+            if (!$aborted) {
+                log_bell_play(null, "Loop: " . $lp['name'], $lp['audio_file'], 'loop');
+            } else {
+                echo "[STOPPED] Eksekusi loop '{$lp['name']}' dihentikan.\n";
+            }
 
             // Berikan jeda 5 detik antar nada jika masih ada alarm loop lain yang cocok pada menit ini
-            if ($idx < $count - 1) {
+            if ($idx < $count - 1 && !$aborted) {
                 echo "[LOOP] Menunggu jeda antrean 5 detik sebelum alarm berikutnya...\n";
                 for ($s = 0; $s < 5; $s++) {
                     if (is_stop_requested()) break;

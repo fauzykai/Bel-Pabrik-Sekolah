@@ -128,16 +128,30 @@ function format_loop_rule($type, $val, $start, $end) {
 
                             <div class="small text-truncate text-secondary mb-3">
                                 <i class="bi bi-music-note-beamed me-1"></i>
-                                Audio: <strong><?= htmlspecialchars($lp['audio_file']) ?></strong>
+                                Audio:
+                                <?php if (!empty($lp['audio_intro'])): ?>
+                                    <span class="badge bg-light text-dark border me-1" title="Audio Pembuka">Intro: <?= htmlspecialchars($lp['audio_intro']) ?></span>
+                                <?php endif; ?>
+                                <strong><?= htmlspecialchars($lp['audio_file']) ?></strong>
+                                <?php if (!empty($lp['audio_outro'])): ?>
+                                    <span class="badge bg-light text-dark border ms-1" title="Audio Penutup">Outro: <?= htmlspecialchars($lp['audio_outro']) ?></span>
+                                <?php endif; ?>
                             </div>
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center pt-2 border-top">
                             <div class="d-flex gap-1">
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="playBrowserAudioFile('<?= htmlspecialchars($lp['audio_file']) ?>', this)" title="Dengar di HP">
+                                <?php
+                                $playSeq = [];
+                                if (!empty($lp['audio_intro'])) $playSeq[] = $lp['audio_intro'];
+                                $playSeq[] = $lp['audio_file'];
+                                if (!empty($lp['audio_outro'])) $playSeq[] = $lp['audio_outro'];
+                                $seqStr = implode('|', $playSeq);
+                                ?>
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="playBrowserAudioSequence('<?= htmlspecialchars($seqStr) ?>', this)" title="Dengar di HP">
                                     <i class="bi bi-play-circle"></i>
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" onclick="testStbAudio('<?= htmlspecialchars($lp['audio_file']) ?>', 'Tes Loop: <?= htmlspecialchars($lp['name']) ?>')" title="Tes di Speaker STB">
+                                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" onclick="testStbAudio('<?= htmlspecialchars($seqStr) ?>', 'Tes Loop: <?= htmlspecialchars($lp['name']) ?>')" title="Tes di Speaker STB">
                                     <i class="bi bi-speaker"></i>
                                 </button>
                             </div>
@@ -247,28 +261,93 @@ function format_loop_rule($type, $val, $start, $end) {
                         </div>
                     </div>
 
-                    <!-- Pilihan Audio -->
+                    <!-- 1. Audio Intro (Opsional) -->
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold">Pilih File Audio / Variabel</label>
-                        <select name="audio_file" id="selLoopAudio" class="form-select" required>
-                            <?php if (!empty($variables)): ?>
-                                <optgroup label="Variabel Audio Dinamis">
-                                    <?php foreach ($variables as $v): ?>
-                                        <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">
-                                            [VAR: <?= htmlspecialchars($v['var_name']) ?>] &rarr; <?= htmlspecialchars($v['audio_file']) ?>
+                        <label class="form-label small fw-semibold mb-1">1. Audio Intro / Pembuka <span class="text-muted fw-normal">(Opsional)</span></label>
+                        <div class="input-group input-group-sm">
+                            <select name="audio_intro" id="selLoopIntro" class="form-select">
+                                <option value="">-- Tanpa Audio Intro --</option>
+                                <?php if (!empty($variables)): ?>
+                                    <optgroup label="Variabel Audio Dinamis">
+                                        <?php foreach ($variables as $v): ?>
+                                            <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">
+                                                [VAR: <?= htmlspecialchars($v['var_name']) ?>] &rarr; <?= htmlspecialchars($v['audio_file']) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endif; ?>
+
+                                <optgroup label="File Audio Fisik">
+                                    <?php foreach ($audio_files as $af): ?>
+                                        <option value="<?= htmlspecialchars($af) ?>">
+                                            <?= htmlspecialchars($af) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </optgroup>
-                            <?php endif; ?>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="previewSingleAudioSelect('selLoopIntro')" title="Tes Dengar Intro">
+                                <i class="bi bi-play-circle"></i>
+                            </button>
+                        </div>
+                    </div>
 
-                            <optgroup label="File Audio Fisik">
-                                <?php foreach ($audio_files as $af): ?>
-                                    <option value="<?= htmlspecialchars($af) ?>" <?= ($af === 'notif_default.mp3') ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($af) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </optgroup>
-                        </select>
+                    <!-- 2. Audio Utama (Wajib) -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1 text-primary">2. Audio Utama <span class="badge bg-primary">Wajib</span></label>
+                        <div class="input-group input-group-sm">
+                            <select name="audio_file" id="selLoopAudio" class="form-select" required>
+                                <?php if (!empty($variables)): ?>
+                                    <optgroup label="Variabel Audio Dinamis">
+                                        <?php foreach ($variables as $v): ?>
+                                            <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">
+                                                [VAR: <?= htmlspecialchars($v['var_name']) ?>] &rarr; <?= htmlspecialchars($v['audio_file']) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endif; ?>
+
+                                <optgroup label="File Audio Fisik">
+                                    <?php foreach ($audio_files as $af): ?>
+                                        <option value="<?= htmlspecialchars($af) ?>" <?= ($af === 'notif_default.mp3') ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($af) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="previewSingleAudioSelect('selLoopAudio')" title="Tes Dengar Audio Utama">
+                                <i class="bi bi-play-circle"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Audio Outro (Opsional) -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">3. Audio Outro / Penutup <span class="text-muted fw-normal">(Opsional)</span></label>
+                        <div class="input-group input-group-sm">
+                            <select name="audio_outro" id="selLoopOutro" class="form-select">
+                                <option value="">-- Tanpa Audio Outro --</option>
+                                <?php if (!empty($variables)): ?>
+                                    <optgroup label="Variabel Audio Dinamis">
+                                        <?php foreach ($variables as $v): ?>
+                                            <option value="VAR:<?= htmlspecialchars($v['var_name']) ?>">
+                                                [VAR: <?= htmlspecialchars($v['var_name']) ?>] &rarr; <?= htmlspecialchars($v['audio_file']) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endif; ?>
+
+                                <optgroup label="File Audio Fisik">
+                                    <?php foreach ($audio_files as $af): ?>
+                                        <option value="<?= htmlspecialchars($af) ?>">
+                                            <?= htmlspecialchars($af) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" onclick="previewSingleAudioSelect('selLoopOutro')" title="Tes Dengar Outro">
+                                <i class="bi bi-play-circle"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -324,6 +403,12 @@ function openCreateLoopModal() {
     document.getElementById('selMinuteInterval').value = 30;
     document.getElementById('inpLoopStart').value = '05:00';
     document.getElementById('inpLoopEnd').value = '21:00';
+    document.getElementById('selLoopIntro').value = '';
+    const selAudio = document.getElementById('selLoopAudio');
+    if (selAudio && selAudio.options.length > 0) {
+        selAudio.selectedIndex = 0;
+    }
+    document.getElementById('selLoopOutro').value = '';
     checkAllLoopDays(true);
     toggleLoopTypeFields();
 
@@ -369,9 +454,10 @@ function openEditLoopModal(id) {
                 });
             }
 
-            // Audio
-            const selAudio = document.getElementById('selLoopAudio');
-            if (selAudio) selAudio.value = lp.audio_file;
+            // Audio (Intro, Utama, Outro)
+            document.getElementById('selLoopIntro').value = lp.audio_intro || '';
+            document.getElementById('selLoopAudio').value = lp.audio_file || '';
+            document.getElementById('selLoopOutro').value = lp.audio_outro || '';
 
             toggleLoopTypeFields();
             const modal = new bootstrap.Modal(document.getElementById('modalLoopForm'));
@@ -471,10 +557,56 @@ function deleteLoop(id, name) {
     });
 }
 
+// Peta variabel audio dinamis ke file fisik
+const audioVariableMap = <?= json_encode(!empty($variables) ? array_column($variables, 'audio_file', 'var_name') : new stdClass()) ?>;
+
 /**
- * Dengar audio di browser
+ * Resolusi URL audio untuk preview di browser
  */
-function playBrowserAudioFile(filename, btn) {
+function resolveAudioUrl(filename) {
+    if (!filename) return '';
+    let actualFile = filename;
+    if (filename.startsWith('VAR:')) {
+        const varName = filename.substring(4);
+        if (audioVariableMap && audioVariableMap[varName]) {
+            actualFile = audioVariableMap[varName];
+        }
+    }
+    return 'uploads/audio/' + encodeURIComponent(actualFile);
+}
+
+/**
+ * Tes dengar pilihan single audio dari select box (Intro / Utama / Outro)
+ */
+function previewSingleAudioSelect(selectId) {
+    const sel = document.getElementById(selectId);
+    if (!sel || !sel.value) {
+        showToast('Pilih file audio terlebih dahulu', false);
+        return;
+    }
+
+    const player = document.getElementById('browserAudioPlayer');
+    const url = resolveAudioUrl(sel.value);
+    if (!url) return;
+
+    if (activePreviewBtn) {
+        activePreviewBtn.innerHTML = '<i class="bi bi-play-circle"></i>';
+        activePreviewBtn = null;
+    }
+
+    player.src = url;
+    player.play().catch(err => {
+        showToast('Browser memblokir audio: ' + err, false);
+    });
+}
+
+let currentSequence = [];
+let currentSeqIndex = 0;
+
+/**
+ * Dengar rangkaian audio (Intro -> Utama -> Outro) secara sekuensial di browser
+ */
+function playBrowserAudioSequence(seqStr, btn) {
     const player = document.getElementById('browserAudioPlayer');
 
     if (activePreviewBtn === btn && !player.paused) {
@@ -482,6 +614,7 @@ function playBrowserAudioFile(filename, btn) {
         player.currentTime = 0;
         btn.innerHTML = '<i class="bi bi-play-circle"></i>';
         activePreviewBtn = null;
+        currentSequence = [];
         return;
     }
 
@@ -489,37 +622,51 @@ function playBrowserAudioFile(filename, btn) {
         activePreviewBtn.innerHTML = '<i class="bi bi-play-circle"></i>';
     }
 
-    // Resolusi nama file jika berupa VAR:
-    let audioUrl = 'uploads/audio/' + encodeURIComponent(filename);
-    if (filename.startsWith('VAR:')) {
-        // Ambil file aslinya via AJAX preview
-        fetch('api/system_action.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ action: 'get_jws_audio_url', type: 'notifikasi' })
-        })
-        .then(res => res.json())
-        .then(d => {
-            player.src = d.audio_url || 'uploads/audio/notif_default.mp3';
-            player.play();
-            activePreviewBtn = btn;
-            btn.innerHTML = '<i class="bi bi-stop-circle text-danger"></i>';
-        });
+    const items = (seqStr || '').split('|').map(s => s.trim()).filter(s => s !== '');
+    if (items.length === 0) {
+        showToast('Tidak ada audio untuk diputar', false);
         return;
     }
 
-    player.src = audioUrl;
-    player.play().then(() => {
-        activePreviewBtn = btn;
-        btn.innerHTML = '<i class="bi bi-stop-circle text-danger"></i>';
-    }).catch(err => {
-        showToast('Browser memblokir audio: ' + err, false);
-    });
+    currentSequence = items;
+    currentSeqIndex = 0;
+    activePreviewBtn = btn;
+    btn.innerHTML = '<i class="bi bi-stop-circle text-danger"></i>';
+
+    function playNextTrack() {
+        if (currentSeqIndex >= currentSequence.length) {
+            btn.innerHTML = '<i class="bi bi-play-circle"></i>';
+            activePreviewBtn = null;
+            currentSequence = [];
+            return;
+        }
+
+        const track = currentSequence[currentSeqIndex];
+        currentSeqIndex++;
+
+        const url = resolveAudioUrl(track);
+        player.src = url;
+        player.play().catch(err => {
+            showToast('Browser memblokir audio: ' + err, false);
+            btn.innerHTML = '<i class="bi bi-play-circle"></i>';
+            activePreviewBtn = null;
+            currentSequence = [];
+        });
+    }
 
     player.onended = () => {
-        btn.innerHTML = '<i class="bi bi-play-circle"></i>';
-        activePreviewBtn = null;
+        // Beri jeda kecil antar file audio (250ms)
+        setTimeout(playNextTrack, 250);
     };
+
+    playNextTrack();
+}
+
+/**
+ * Dengar audio di browser (Single fallback)
+ */
+function playBrowserAudioFile(filename, btn) {
+    playBrowserAudioSequence(filename, btn);
 }
 
 /**
