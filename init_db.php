@@ -66,6 +66,20 @@ try {
         $db->exec("ALTER TABLE schedules ADD COLUMN prayer_offset INTEGER DEFAULT 0");
     }
 
+    // 2b. Tabel Jadwal Loop / Alarm Berulang (Interval & Menit Tertentu)
+    $db->exec("CREATE TABLE IF NOT EXISTS loop_schedules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,                  -- Contoh: 'Alarm Minum Air', 'Balas Chatting'
+        loop_type TEXT NOT NULL,             -- 'hourly_minute' (di menit tertentu tiap jam) atau 'interval' (tiap X menit)
+        minute_value INTEGER NOT NULL,       -- Menit ke (0-59) atau interval (5, 10, 15, 20, 30, 45, 60)
+        start_time TEXT NOT NULL,            -- Jam mulai rentang aktif, misal '05:00'
+        end_time TEXT NOT NULL,              -- Jam selesai rentang aktif, misal '21:00'
+        days TEXT NOT NULL,                  -- '1,2,3,4,5,6,7' atau 'all'
+        audio_file TEXT NOT NULL,            -- File audio fisik atau variabel misal 'VAR:NOTIF'
+        is_active INTEGER DEFAULT 1,         -- 1 = Aktif, 0 = Nonaktif
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
     // 3. Tabel Pemetaan Tombol IoT (ESP 12 Tombol)
     $db->exec("CREATE TABLE IF NOT EXISTS iot_buttons (
         button_number INTEGER PRIMARY KEY, -- 1 s/d 12

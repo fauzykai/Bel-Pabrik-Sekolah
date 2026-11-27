@@ -1,3 +1,17 @@
+[2026-11-27] Fitur Tab Baru 'Loop' (Alarm Berulang & Interval Cerdas)
+- Menambahkan tabel database baru `loop_schedules` pada SQLite (`bell.db` & `init_db.php`) untuk alarm berulang:
+  * Mendukung 2 mode loop:
+    1. `hourly_minute`: Bunyi setiap jam pada menit tertentu (contoh: alarm minum air setiap menit :15).
+    2. `interval`: Bunyi berkala setiap interval X menit (contoh: balas chatting tiap 30 menit).
+  * Dilengkapi rentang jam aktif 24 jam (misal 05:00 s/d 21:00) sehingga alarm tidak berbunyi di luar jam tersebut.
+  * Pilihan hari aktif (Senin - Minggu / Semua Hari) dan dukungan file audio fisik maupun variabel dinamis (`VAR:NOTIF`).
+- Membuat controller API `api/loop_action.php` untuk aksi simpan (create/update), toggle aktif/nonaktif, hapus, dan load detail jadwal loop.
+- Membuat antarmuka pengguna `loop.php` dengan kartu alarm, saklar instan, tombol dengar di HP, tombol tes speaker STB, modal buat/edit jadwal, dan penghapusan.
+- Mengintegrasikan fungsi `process_loop_schedules()` ke daemon `service/scheduler.php`:
+  * Mendeteksi menit aktif secara otomatis.
+  * Menerapkan antrean pintar dengan jeda 5 detik otomatis antar nada jika ada lebih dari satu alarm loop atau jadwal yang cocok bersamaan.
+- Menambahkan tab navigasi 'Loop' pada Top Navbar (`includes/header.php`) dan Mobile Bottom Nav (`includes/footer.php`).
+
 [2026-11-27] Pembaruan Tab JWS: Penataan Menu 01-06, Opsi Dengar di HP, & Default Aktif Semua Fitur Sholat
 - Mengurutkan ulang penomoran menu pada halaman `jws.php` mulai dari nomor 1 sampai 6:
   * 01. Durasi & Kontrol Per-Sholat Fardhu

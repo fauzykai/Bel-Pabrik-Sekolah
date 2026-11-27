@@ -134,6 +134,12 @@ $silent_info = get_silent_mode_status();
 
         <!-- Status Badges & Quick Action -->
         <div class="d-flex align-items-center gap-2 ms-auto">
+            <!-- Link Tab Loop (Alarm Berulang) -->
+            <a href="loop.php" class="btn btn-sm <?= ($current_page === 'loop.php') ? 'btn-primary' : 'btn-outline-light' ?> py-0 px-2 d-flex align-items-center gap-1 shadow-sm" style="font-size: 0.75rem;" title="Pengaturan Alarm Loop & Interval Berkala">
+                <i class="bi bi-arrow-repeat"></i>
+                <span class="d-none d-sm-inline">Loop</span>
+            </a>
+
             <!-- Link Tab JWS (Jam Sholat) -->
             <a href="jws.php" class="btn btn-sm <?= ($current_page === 'jws.php') ? 'btn-primary' : 'btn-outline-light' ?> py-0 px-2 d-flex align-items-center gap-1 shadow-sm" style="font-size: 0.75rem;" title="Pengaturan Alarm Jam Sholat (JWS)">
                 <i class="bi bi-moon-stars"></i>

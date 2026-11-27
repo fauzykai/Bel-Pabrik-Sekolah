@@ -367,6 +367,126 @@ function process_jws_audio($db, $current_time, $current_date) {
     }
 }
 
+/**
+ * State tracking untuk jadwal loop agar tidak terpanggil ganda pada menit yang sama
+ */
+$loop_last_executed = [];
+
+/**
+ * Memeriksa dan mengeksekusi jadwal alarm loop berulang / interval
+ *
+ * @param PDO $db Objek koneksi database
+ * @param string $current_time Waktu format 'HH:MM'
+ * @param int $current_day Hari (1=Senin..7=Minggu)
+ */
+function process_loop_schedules($db, $current_time, $current_day) {
+    global $loop_last_executed;
+
+    // Cek Silent Mode global
+    $silent_status = get_silent_mode_status();
+    if ($silent_status['is_silent']) {
+        return;
+    }
+
+    try {
+        $stmt = $db->query("SELECT * FROM loop_schedules WHERE is_active = 1");
+        $loops = $stmt->fetchAll();
+        if (empty($loops)) {
+            return;
+        }
+
+        $nowParts = explode(':', $current_time);
+        $currH = (int)$nowParts[0];
+        $currM = (int)$nowParts[1];
+        $currTotalMinutes = $currH * 60 + $currM;
+
+        $matched_loops = [];
+
+        foreach ($loops as $lp) {
+            $days = explode(',', $lp['days']);
+            if (!in_array((string)$current_day, $days, true) && !in_array('all', $days, true)) {
+                continue;
+            }
+
+            // Rentang jam mulai dan selesai
+            $sParts = explode(':', $lp['start_time']);
+            $eParts = explode(':', $lp['end_time']);
+            $startMin = ((int)$sParts[0]) * 60 + (int)$sParts[1];
+            $endMin = ((int)$eParts[0]) * 60 + (int)$eParts[1];
+
+            // Cek apakah waktu saat ini masuk dalam rentang aktif
+            $inRange = false;
+            if ($startMin <= $endMin) {
+                // Rentang normal (contoh: 05:00 s/d 21:00)
+                $inRange = ($currTotalMinutes >= $startMin && $currTotalMinutes <= $endMin);
+            } else {
+                // Rentang lintas tengah malam (contoh: 22:00 s/d 04:00)
+                $inRange = ($currTotalMinutes >= $startMin || $currTotalMinutes <= $endMin);
+            }
+
+            if (!$inRange) {
+                continue;
+            }
+
+            // Cek kecocokan tipe loop
+            $matched = false;
+            $type = $lp['loop_type'];
+            $val = (int)$lp['minute_value'];
+
+            if ($type === 'hourly_minute') {
+                // Bunyi saat menit saat ini sama dengan nilai menit yang disetel (misal: :15 setiap jam)
+                if ($currM === $val) {
+                    $matched = true;
+                }
+            } elseif ($type === 'interval') {
+                // Interval berkala sejak jam mulai
+                if ($val > 0) {
+                    $diff = $currTotalMinutes - $startMin;
+                    if ($diff < 0) {
+                        $diff += 1440; // normalisasi jika lintas hari
+                    }
+                    if ($diff % $val === 0) {
+                        $matched = true;
+                    }
+                }
+            }
+
+            if ($matched) {
+                $matched_loops[] = $lp;
+            }
+        }
+
+        if (empty($matched_loops)) {
+            return;
+        }
+
+        // Eksekusi setiap alarm loop yang cocok.
+        // Jika ada lebih dari satu atau beruntun, berikan jeda antrean 5 detik
+        $count = count($matched_loops);
+        foreach ($matched_loops as $idx => $lp) {
+            if (is_stop_requested()) {
+                echo "[STOPPED] Eksekusi alarm loop dibatalkan.\n";
+                break;
+            }
+
+            echo "[LOOP] Menjalankan alarm loop: '{$lp['name']}' ({$current_time})\n";
+            play_audio_file($lp['audio_file']);
+            log_bell_play(null, "Loop: " . $lp['name'], $lp['audio_file'], 'loop');
+
+            // Berikan jeda 5 detik antar nada jika masih ada alarm loop lain yang cocok pada menit ini
+            if ($idx < $count - 1) {
+                echo "[LOOP] Menunggu jeda antrean 5 detik sebelum alarm berikutnya...\n";
+                for ($s = 0; $s < 5; $s++) {
+                    if (is_stop_requested()) break;
+                    sleep(1);
+                }
+            }
+        }
+    } catch (Exception $e) {
+        echo "[EXC] Loop schedule error: " . $e->getMessage() . "\n";
+    }
+}
+
 // Loop Utama Daemon
 while (true) {
     // 1. Tulis detak jantung (heartbeat)
@@ -397,6 +517,7 @@ while (true) {
         $last_checked_minute = $current_minute;
         process_scheduled_bells($db, $current_minute, $current_day);
         process_jws_audio($db, $current_minute, $current_date);
+        process_loop_schedules($db, $current_minute, $current_day);
     }
 
     // Istirahat 1 detik sebelum loop berikutnya (sangat hemat CPU)

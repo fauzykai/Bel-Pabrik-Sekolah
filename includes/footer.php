@@ -16,6 +16,10 @@
         <i class="bi bi-calendar3"></i>
         <span>Jadwal</span>
     </a>
+    <a href="loop.php" class="<?= $current_page === 'loop.php' ? 'active' : '' ?>">
+        <i class="bi bi-arrow-repeat"></i>
+        <span>Loop</span>
+    </a>
     <a href="jws.php" class="<?= $current_page === 'jws.php' ? 'active' : '' ?>">
         <i class="bi bi-moon-stars"></i>
         <span>JWS</span>
